@@ -17,6 +17,8 @@ static class Ui
 
     static Color C(int rgb) => new(unchecked((int)0xFF000000 | rgb));
     public static float Density = 1;
+    /// <summary>Höhe der Navigationsleiste, von der Activity gemeldet.</summary>
+    public static int NavBottom;
     public static int Dp(float v) => (int)Math.Round(v * Density);
 
     static Typeface regular, medium, wide;
@@ -145,12 +147,12 @@ sealed class Sheet : Dialog
         w.DecorView.SetPadding(0, 0, 0, 0); w.SetDimAmount(.45f); w.SetWindowAnimations(Android.Resource.Style.AnimationInputMethod);
         w.SetSoftInputMode(SoftInput.AdjustResize);
         w.SetNavigationBarColor(Ui.Card);
-        if (OperatingSystem.IsAndroidVersionAtLeast(30)) // bis ganz unten reichen, auch hinter die Navigationsleiste
+        if (OperatingSystem.IsAndroidVersionAtLeast(30)) // bis hinter die Navigationsleiste, aber immer über der Tastatur
         {
             w.SetDecorFitsSystemWindows(false);
-            var a = w.Attributes; a.FitInsetsTypes = 0; w.Attributes = a;
+            var a = w.Attributes; a.FitInsetsTypes = WindowInsets.Type.Ime(); w.Attributes = a;
+            outer.SetPadding(0, 0, 0, Ui.NavBottom);
         }
-        outer.SetOnApplyWindowInsetsListener(new Insets((_, _, _, b) => outer.SetPadding(0, 0, 0, b), true));
     }
 
     readonly LinearLayout foot;
@@ -180,14 +182,14 @@ sealed class Sheet : Dialog
 
 sealed class Insets : Java.Lang.Object, View.IOnApplyWindowInsetsListener
 {
-    readonly Action<int, int, int, int> set; readonly bool ime;
-    public Insets(Action<int, int, int, int> a, bool withIme = false) { set = a; ime = withIme; }
+    readonly Action<int, int, int, int> set;
+    public Insets(Action<int, int, int, int> a) { set = a; }
     public WindowInsets OnApplyWindowInsets(View v, WindowInsets i)
     {
         if (OperatingSystem.IsAndroidVersionAtLeast(30))
         {
-            int t = WindowInsets.Type.SystemBars() | WindowInsets.Type.DisplayCutout(); if (ime) t |= WindowInsets.Type.Ime();
-            var x = i.GetInsets(t); set(x.Left, x.Top, x.Right, x.Bottom);
+            int t = WindowInsets.Type.SystemBars() | WindowInsets.Type.DisplayCutout();
+            var x = i.GetInsets(t); Ui.NavBottom = x.Bottom; set(x.Left, x.Top, x.Right, x.Bottom);
         }
         else set(i.SystemWindowInsetLeft, i.SystemWindowInsetTop, i.SystemWindowInsetRight, i.SystemWindowInsetBottom);
         return i;

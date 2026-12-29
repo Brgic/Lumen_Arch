@@ -54,6 +54,7 @@ jobs:
           dotnet build src/App -c Release -p:LumenEmulator=true -o out/x64
           dotnet run --project tests/Check -c Release -- testpdf out/testplan.pdf
           cp third_party/ACadSharp/samples/sample_AC1032.dwg out/beispiel.dwg
+          pip install --break-system-packages -q uiautomator2
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
 

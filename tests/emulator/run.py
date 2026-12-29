@@ -106,7 +106,9 @@ def main():
     print("Distanz:", text)
 
     # Zwei Finger: vergrössern, dann mit einem Finger schieben, dann wieder alles zeigen
-    pinch(w, h); time.sleep(1.5); shot("gezoomt")
+    bild = bar(); u = pinch(); shot("gezoomt")
+    if bar() == bild: raise RuntimeError("Zwei-Finger-Zoom ohne Wirkung")
+    u.stop_uiautomator()
     press("^Ansicht$"); adb("shell", "input", "swipe", str(w // 2), str(h // 2), str(w // 4), str(h // 3), "300"); time.sleep(1); shot("verschoben")
     press("Ganzen Plan zeigen"); time.sleep(1)
 
@@ -151,28 +153,15 @@ def main():
     print("ALLES GUT")
 
 
-def pinch(w, h):
-    adb("root", check=False); time.sleep(3); adb("wait-for-device")
-    info = adb("shell", "getevent", "-pl").decode()
-    dev = mx = my = None
-    for part in info.split("add device")[1:]:
-        if "ABS_MT_POSITION_X" in part and re.search(r'name:.*(touch_1"|touch")', part):
-            dev = re.search(r"(/dev/input/event\d+)", part).group(1)
-            mx, my = (int(re.search(n + r".*max (\d+)", part).group(1)) for n in ("ABS_MT_POSITION_X", "ABS_MT_POSITION_Y"))
-    print("Touch:", dev, mx, my)
-    c = []
-    def ev(t, k, v): c.append(f"sendevent {dev} {t} {k} {v}")
-    def at(slot, x, y): ev(3, 47, slot); ev(3, 53, int(x * mx / w)); ev(3, 54, int(y * my / h))
-    cx, cy = w / 2, h / 2
-    for s_ in (0, 1):
-        ev(3, 47, s_); ev(3, 57, 100 + s_); at(s_, cx + (-1 if s_ == 0 else 1) * 90, cy)
-        ev(1, 330, 1) if s_ == 0 else None; ev(0, 0, 0)
-    for i in range(1, 13):
-        for s_ in (0, 1): at(s_, cx + (-1 if s_ == 0 else 1) * (90 + i * 25), cy)
-        ev(0, 0, 0)
-    for s_ in (0, 1): ev(3, 47, s_); ev(3, 57, -1)
-    ev(1, 330, 0); ev(0, 0, 0)
-    r = adb("shell", "\n".join(c), check=False); print("Pinch:", r[:200])
+def pinch():
+    import uiautomator2 as u2
+    d = u2.connect()
+    d(description="Plan").pinch_out(percent=40, steps=20)
+    time.sleep(1.5)
+    return d
+
+
+def bar(): return adb("exec-out", "screencap", "-p")
 
 
 def nodes_plan(k, cx, w):
