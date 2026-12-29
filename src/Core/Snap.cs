@@ -25,7 +25,8 @@ public static class Snapper
         double best = double.MaxValue, nearD = r;
         P2 bp = at, np = at; var bt = SnapType.None;
         var zone = new Box { X0 = at.X - r, X1 = at.X + r, Y0 = at.Y - r, Y1 = at.Y + r };
-        var segs = new List<(P2 a, P2 b)>();
+        var segs = new List<(P2 a, P2 b, Prim of)>();
+        Prim current = null;
 
         void Try(P2 p, SnapType t, double handicap)
         {
@@ -40,7 +41,7 @@ public static class Snapper
             double d = q.Dist(at);
             if (d > r) return;
             if (d < nearD) { nearD = d; np = q; }
-            if (segs.Count < 400) segs.Add((a, b));
+            if (segs.Count < 400) segs.Add((a, b, current));
         }
 
         if (extra != null) foreach (var p in extra) Try(p, SnapType.End, 0);
@@ -51,6 +52,7 @@ public static class Snapper
             // Das Zentrum eines Teilbogens liegt oft ausserhalb seiner Box
             if (p.Kind == PrimKind.Arc) Try(p.Pts[0], SnapType.Center, .12);
             if (!p.Box.Hits(zone)) continue;
+            current = p;
             switch (p.Kind)
             {
                 case PrimKind.Point: Try(p.Pts[0], SnapType.End, 0); break;
@@ -86,11 +88,17 @@ public static class Snapper
         }
         for (int i = 0; i < segs.Count; i++)
             for (int j = i + 1; j < segs.Count; j++)
-                if (Geo.Cross(segs[i].a, segs[i].b, segs[j].a, segs[j].b, out var x)) Try(x, SnapType.Cross, .02);
+                if (!SameCurve(segs[i], segs[j]) && Geo.Cross(segs[i].a, segs[i].b, segs[j].a, segs[j].b, out var x)) Try(x, SnapType.Cross, .02);
 
         if (bt != SnapType.None) return new SnapHit(bp, bt);
         return nearD < r ? new SnapHit(np, SnapType.Near) : new SnapHit(at, SnapType.None);
     }
+
+    /// <summary>Nachbarstücke desselben Objekts berühren sich nur; ein Bogen kreuzt sich nie. Selbstschnitte einer Polylinie zählen.</summary>
+    static bool SameCurve((P2 a, P2 b, Prim of) s, (P2 a, P2 b, Prim of) t) => ReferenceEquals(s.of, t.of) &&
+        (s.of.Kind == PrimKind.Arc || Same(s.a, t.a) || Same(s.a, t.b) || Same(s.b, t.a) || Same(s.b, t.b));
+
+    static bool Same(P2 a, P2 b) => a.X == b.X && a.Y == b.Y;
 
     static bool Corner(Prim p, int i, int from, int to, bool closed)
     {

@@ -20,7 +20,7 @@ static class SelfTest
 
     public static int Run(string samples)
     {
-        Geometry(); Texts(); Rulers(); Plan(); Blocks(); Layouts(); Pdf(); Render();
+        Geometry(); Texts(); Rulers(); Plan(); Blocks(); Layouts(); Pdf(); Render(); Curves();
         if (samples != null) Samples(samples);
         Console.WriteLine($"{good} bestanden, {bad} Fehler");
         return bad == 0 ? 0 : 1;
@@ -191,7 +191,35 @@ static class SelfTest
         }
         PdfImport.TextLine L(string x) => new() { Text = x, Size = 10 };
         Ok(PdfImport.FindScales(new[] { L("MJERILO 1:100"), L("1:50"), L("Neigung 1:12"), L("Zeit 11:20") }).SequenceEqual(new double[] { 100, 50 }), "Massstab-Auswahl: " + string.Join(",", PdfImport.FindScales(new[] { L("MJERILO 1:100"), L("1:50"), L("Neigung 1:12"), L("Zeit 11:20") })));
+        foreach (var (text, want) in new (string, double[])[]
+        {
+            ("1:1000", new double[] { 1000 }), ("1:2500", new double[] { 2500 }), ("M 1:5000", new double[] { 5000 }), ("Massstab:1:50", new double[] { 50 }), ("Maßstab: 1:20", new double[] { 20 }),
+            ("M 1:50", new double[] { 50 }), ("M1:50", new double[] { 50 }), ("Massstab 1/100", new double[] { 100 }), ("MJERILO 1:1'000", new double[] { 1000 }), ("1:1 000", new double[] { 1000 }), ("1:100.", new double[] { 100 }),
+            ("1:10000", new double[0]), ("11:20", new double[0]), ("08:1:50", new double[0]), ("1:50:30", new double[0]), ("1:50.5", new double[0])
+        })
+            Ok(PdfImport.FindScales(new[] { L(text) }).SequenceEqual(want), $"Massstab „{text}“: {string.Join(",", PdfImport.FindScales(new[] { L(text) }))} statt {string.Join(",", want)}");
         Ok(PdfImport.FindScales(new[] { L("M 1:1’000"), L("M=1/25") }).Count == 2, "Schreibweisen");
+    }
+
+    /// <summary>Auf einer Kurve gibt es zwischen den Teilstücken keine Schnittpunkte, an echten Kreuzungen schon.</summary>
+    static void Curves()
+    {
+        Scene New(params Prim[] ps) { var s = new Scene(); s.Layers.Add(new LayerInfo { Name = "0" }); foreach (var p in ps) { p.Color = Scene.Fg; s.Add(p); } return s; }
+        Prim Ring(double sweep) => new() { Kind = PrimKind.Arc, Pts = new[] { new P2(0, 0), new P2(1000, 0), new P2(0, 1000) }, Sweep = sweep };
+        foreach (double sweep in new[] { Geo.Tau, 3.0 })
+        {
+            var p = Ring(sweep); var s = New(p);
+            foreach (int i in new[] { 31, 47, 100 }) // Zwischenpunkte der feinen Teilung
+                Ok(Snapper.Find(s, p.Flatten(360)[i], 15).Type == SnapType.Near, $"Bogen {sweep:0.#}: falscher Fang {Snapper.Find(s, p.Flatten(360)[i], 15).Type} an Teilpunkt {i}");
+        }
+        var wave = new P2[60]; for (int i = 0; i < wave.Length; i++) wave[i] = new P2(i * 100, 400 * Math.Sin(i * .1));
+        var w = New(new Prim { Kind = PrimKind.Line, Pts = wave });
+        Ok(Snapper.Find(w, wave[25], 15).Type == SnapType.Near, "geglättete Linie: falscher Fang " + Snapper.Find(w, wave[25], 15).Type);
+        var eight = New(new Prim { Kind = PrimKind.Line, Closed = true, Pts = new[] { new P2(0, 0), new P2(100, 90), new P2(100, 0), new P2(0, 90) } });
+        var x = Snapper.Find(eight, new P2(51, 46), 4);
+        Ok(x.Type == SnapType.Cross && x.P.Dist(new P2(50, 45)) < 1e-9, "Selbstschnitt einer Polylinie bleibt " + x.Type);
+        var c = Snapper.Find(New(Ring(Geo.Tau), new Prim { Kind = PrimKind.Line, Pts = new[] { new P2(0, 0), new P2(1500, 1500) } }), new P2(705, 709), 15);
+        Ok(c.Type == SnapType.Cross && Math.Abs(c.P.Len - 1000) < .1, "Linie schneidet Kreis " + c.Type);
     }
 
     static void Render()
@@ -226,6 +254,21 @@ static class SelfTest
 
     static void Samples(string dir)
     {
+        // R14 speichert die Lage der Ansichtsfenster anders als R2000; beide Dateien zeigen dieselben Planblätter
+        var r14 = CadFile.Read(Path.Combine(dir, "sample_AC1014.dwg")); var r15 = CadFile.Read(Path.Combine(dir, "sample_AC1015.dwg"));
+        Ok(r14.Layouts.Count == 3 && r15.Layouts.Count == 3, "drei Planblätter in R14 und R2000");
+        foreach (var (l, m) in r14.Layouts.Zip(r15.Layouts))
+        {
+            var a = SceneBuilder.Build(r14.Doc, l); var b = SceneBuilder.Build(r15.Doc, m);
+            Ok(a.Prims.Count == b.Prims.Count && a.Prims.Count == 16 && a.Clips.Count == 1, $"R14 {l.Name}: {a.Prims.Count} Elemente, {a.Clips.Count} Fenster statt {b.Prims.Count}");
+            if (a.Clips.Count != 1 || a.Prims.Count != b.Prims.Count) continue;
+            Near(a.Clips[0].Scale, b.Clips[0].Scale, 1e-9, "R14 Massstab im Fenster " + l.Name);
+            Ok(a.Prims.Zip(b.Prims).All(x => x.First.Pts[0].Dist(x.Second.Pts[0]) < 1e-6), "R14 Lage der Elemente " + l.Name);
+        }
+        // Farbe aus einem Farbbuch (Orange) steht in der DWG neben der eigentlichen Farbe
+        var buch = SceneBuilder.Build(CadFile.Read(Path.Combine(dir, "sample_AC1032.dwg")).Doc).Prims.First(p => p.Kind == PrimKind.Arc && p.Pts[0].Dist(new P2(30.204, -119.967)) < .01);
+        Ok(buch.Color == unchecked((int)0xFFE29000), "Farbbuch-Farbe " + buch.Color.ToString("X"));
+
         foreach (var f in Directory.GetFiles(dir, "sample_AC*.*"))
             try
             {

@@ -362,7 +362,10 @@ public static class PdfImport
         return res;
     }
 
-    static readonly Regex ScaleRx = new(@"(?<k>m(a|a?ß|a?ss)?(ss)?s?tab|mst\.?|mjerilo|mj\.?|scale|\bm\b\.?)?\s*[=:]?\s*(?<![\d.,:])1\s*[:/]\s*(?<n>\d{1,3}(?:[’'. ]?\d{3})?)(?![\d.,:]\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    // Nach dem Wort darf ein Doppelpunkt direkt vor der Eins stehen („Massstab:1:50“), ohne Wort wäre es eine Uhrzeit.
+    // Die Zahl wird immer ganz gelesen: entweder mit Tausendertrenner („1’000“) oder am Stück („2500“).
+    static readonly Regex ScaleRx = new(@"(?<k>(?<![a-zäöüß])(?:m(?:a|a?ß|a?ss)?(?:ss)?s?tab|mst\.?|mjerilo|mj\.?|scale|m\.?)\s*[=:]?\s*)?(?(k)|(?<![\d.,:]))1\s*[:/]\s*(?<n>\d{1,3}[’'. ]\d{3}(?!\d)|\d+)(?![.,:]?\d)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     public static List<double> FindScales(IEnumerable<TextLine> lines)
     {

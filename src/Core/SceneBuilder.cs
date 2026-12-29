@@ -131,6 +131,9 @@ public sealed class SceneBuilder
         return c.Layer0 != null && (l == null || l.Name == "0") ? c.Layer0 : l;
     }
 
+    /// <summary>Farbe des Objekts; eine Farbbuch-Farbe (z. B. RAL) steht in DWG-Dateien separat und geht vor.</summary>
+    static Color Own(Entity e) => e.BookColor?.Color ?? e.Color;
+
     int ColorOf(Color col, Layer l, Ctx c) => col.IsByLayer ? (l == null ? Scene.Fg : Argb(l.Color)) : col.IsByBlock ? c.Color : Argb(col);
 
     float WeightOf(LineWeightType w, Layer l, Ctx c)
@@ -162,7 +165,7 @@ public sealed class SceneBuilder
         var l = LayerOf(e, c);
         return new Prim
         {
-            Layer = LayerIndex(l), Color = ColorOf(e.Color, l, c), Weight = WeightOf(e.LineWeight, l, c),
+            Layer = LayerIndex(l), Color = ColorOf(Own(e), l, c), Weight = WeightOf(e.LineWeight, l, c),
             Dash = dash ? DashOf(e, l, c) : null, Clip = c.Clip, Name = name
         };
     }
@@ -371,7 +374,7 @@ public sealed class SceneBuilder
         var l = LayerOf(e, c);
         return new Ctx
         {
-            M = m, Layer0 = l, Color = ColorOf(e.Color, l, c), Weight = WeightOf(e.LineWeight, l, c), Dash = DashOf(e, l, c),
+            M = m, Layer0 = l, Color = ColorOf(Own(e), l, c), Weight = WeightOf(e.LineWeight, l, c), Dash = DashOf(e, l, c),
             Clip = c.Clip, Keep = c.Keep, Frozen = c.Frozen, Depth = c.Depth + 1
         };
     }

@@ -67,7 +67,7 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: python3 tests/emulator/run.py out/x64/ch.lumen.arch-Signed.apk out/testplan.pdf out/beispiel.dwg third_party/ACadSharp/samples/pdf-definition.pdf shots
+          script: python3 tests/emulator/run.py out/x64/ch.lumen.arch-Signed.apk out/testplan.pdf out/beispiel.dwg third_party/ACadSharp/samples/pdf-definition.pdf third_party/ACadSharp/samples/sample_AC1014.dwg shots
 
       # Bilder und mit Testschlüssel signierte APK des letzten Laufs liegen im Zweig „pruefbilder“ (immer nur ein Stand)
       - name: Bilder ablegen

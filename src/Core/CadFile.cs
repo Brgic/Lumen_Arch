@@ -4,8 +4,11 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using ACadSharp;
+using ACadSharp.Entities;
 using ACadSharp.IO;
 using ACadSharp.Objects;
+using ACadSharp.XData;
+using CSMath;
 
 namespace Lumen.Arch;
 
@@ -47,9 +50,31 @@ public sealed class CadFile
                 break;
             default: throw new InvalidDataException("Die Datei ist weder DWG noch DXF.");
         }
+        foreach (var b in r.Doc.BlockRecords) foreach (var v in b.Viewports) OldView(v);
         r.Version = Year(r.Doc.Header?.Version ?? ACadVersion.Unknown);
         r.Layouts = SceneBuilder.Layouts(r.Doc);
         return r;
+    }
+
+    /// <summary>
+    /// Bis R14 steht der Ausschnitt eines Ansichtsfensters nicht im Objekt, sondern in den Zusatzdaten „ACAD / MVIEW“:
+    /// 16, Ziel, Blickrichtung, Drehung, Höhe, Mitte x, Mitte y, Brennweite, …, { gefrorene Ebenen }.
+    /// </summary>
+    static void OldView(Viewport v)
+    {
+        if (v.ViewHeight > 0 || !v.ExtendedData.TryGet("ACAD", out var data)) return;
+        var r = data.Records;
+        int i = r.FindIndex(x => x is ExtendedDataString { Value: "MVIEW" });
+        if (i < 0) return;
+        var tail = r.Skip(i).ToList();
+        var pts = tail.OfType<ExtendedDataCoordinate>().Select(x => x.Value).ToList();
+        var num = tail.OfType<ExtendedDataReal>().Select(x => x.Value).ToList();
+        if (pts.Count < 2 || num.Count < 4 || !(num[1] > 0)) return;
+        v.ViewTarget = pts[0]; v.ViewDirection = pts[1];
+        v.TwistAngle = num[0]; v.ViewHeight = num[1]; v.ViewCenter = new XY(num[2], num[3]);
+        if (num.Count > 4 && num[4] > 0) v.LensLength = num[4];
+        foreach (var l in tail.OfType<ExtendedDataLayer>())
+            if (l.ResolveReference(v.Document) is { } layer && !v.FrozenLayers.Contains(layer)) v.FrozenLayers.Add(layer);
     }
 
     static string Year(ACadVersion v) => v.ToString() switch
