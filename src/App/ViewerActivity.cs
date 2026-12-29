@@ -63,6 +63,7 @@ public sealed class ViewerActivity : Activity
         finish = Ui.Button(this, "Fertig", true, () => plan.Finish()); finish.SetMinHeight(Ui.Dp(44)); finish.SetPadding(Ui.Dp(18), 0, Ui.Dp(18), 0);
         status = Ui.Box(this, false, Ui.Box(this, true, big, detail).At(0, -2, 1), undo.At(44, 44), finish.At(-2, 44, 0, 6));
         status.SetPadding(Ui.Dp(18), Ui.Dp(10), Ui.Dp(10), Ui.Dp(10)); status.Background = Ui.Round(Ui.Card, 24); status.Elevation = Ui.Dp(3); status.Visibility = ViewStates.Gone;
+        status.LayoutChange += (_, e) => { if (e.Bottom - e.Top != e.OldBottom - e.OldTop) status.Post(() => { Side(); plan.Invalidate(); }); };
         root.AddView(status, new FrameLayout.LayoutParams(-1, -2, GravityFlags.Bottom));
 
         tools = Ui.Box(this, false); tools.Background = Ui.Round(Ui.Card, 28); tools.SetPadding(Ui.Dp(4), Ui.Dp(4), Ui.Dp(4), Ui.Dp(4)); tools.Elevation = Ui.Dp(3);
@@ -100,7 +101,8 @@ public sealed class ViewerActivity : Activity
 
     void Side()
     {
-        int up = Ui.Dp(10 + 66 + 14) + (status.Visibility == ViewStates.Visible ? Ui.Dp(78) : 0);
+        int lift = status.Visibility == ViewStates.Visible ? Math.Max(status.Height, Ui.Dp(64)) + Ui.Dp(10) : 0, up = Ui.Dp(10 + 66 + 14) + lift;
+        plan.Lift = lift;
         var p = (FrameLayout.LayoutParams)side.LayoutParameters; if (p.BottomMargin == inB + up && p.RightMargin == inR + Ui.Dp(14)) return;
         p.SetMargins(0, 0, inR + Ui.Dp(14), inB + up); side.LayoutParameters = p;
     }

@@ -20,7 +20,7 @@ sealed class PlanView : View
     public List<Measurement> Marks = new();
     public Measurement Current; public Prim Picked;
     public bool Snap = true, Ortho;
-    public int PadTop, PadBottom;
+    public int PadTop, PadBottom, Lift; // Lift: Platz für die Messkarte über der Werkzeugleiste
     public Action Changed; public Action<Measurement> Done; public Action<Prim, P2> Pick;
     Tool tool;
 
@@ -284,7 +284,11 @@ sealed class PlanView : View
         if (Picked != null) Highlight(g, w, Picked);
         foreach (var m in Marks) Mark(g, w, m, false, labels);
         var p = Preview(); if (p != null && p.Pts.Count > 0) Mark(g, w, p, true, labels);
+        foreach (var (at, text, col) in pills) Pill(g, at, text, col); // Zahlen immer zuoberst
+        pills.Clear();
     }
+
+    readonly List<(P2 at, string text, Color col)> pills = new();
 
     void Mark(Canvas g, in Camera w, Measurement m, bool live, bool labels)
     {
@@ -304,13 +308,13 @@ sealed class PlanView : View
             float r = (float)Math.Min(Ui.Dp(36), Math.Min(pts[0].Dist(pts[1]), pts[2].Dist(pts[1])) * .8);
             rc.Set((float)pts[1].X - r, (float)pts[1].Y - r, (float)pts[1].X + r, (float)pts[1].Y + r);
             g.DrawArc(rc, (float)(a * 180 / Math.PI), (float)(d * 180 / Math.PI), false, stroke);
-            Pill(g, pts[1] + new P2(Math.Cos(a + d / 2), Math.Sin(a + d / 2)) * (r + Ui.Dp(28)), m.Main(Ruler), col);
+            pills.Add((pts[1] + new P2(Math.Cos(a + d / 2), Math.Sin(a + d / 2)) * (r + Ui.Dp(28)), m.Main(Ruler), col));
         }
         else if (m.Valid)
         {
             P2 at = m.Kind switch { MeasureKind.Distance => (pts[0] + pts[1]) * .5, MeasureKind.Chain => pts[^1] + new P2(0, -Ui.Dp(22)), _ => new P2(pts.Average(q => q.X), pts.Average(q => q.Y)) };
             if (m.Kind == MeasureKind.Distance && pts[0].Dist(pts[1]) < Ui.Dp(90)) at += new P2(0, -Ui.Dp(24)); // kurzes Mass nicht verdecken
-            Pill(g, at, m.Main(Ruler), col);
+            pills.Add((at, m.Main(Ruler), col));
         }
     }
 
@@ -391,7 +395,7 @@ sealed class PlanView : View
         double k = scene.Paper ? scene.ScaleAt(new[] { v.World(Width / 2.0, Height / 2.0) }) : 1;
         double mmPx = Ruler.Mm(1 / k) / v.K; if (!(mmPx > 0) || !double.IsFinite(mmPx)) return;
         double want = mmPx * Ui.Dp(84), p = Math.Pow(10, Math.Floor(Math.Log10(want))), n = want / p, len = (n >= 5 ? 5 : n >= 2 ? 2 : 1) * p;
-        float w = (float)(len / mmPx), x = Ui.Dp(18), y = Height - PadBottom - Ui.Dp(14), t = Ui.Dp(5);
+        float w = (float)(len / mmPx), x = Ui.Dp(18), y = Height - PadBottom - Lift - Ui.Dp(14), t = Ui.Dp(5);
         stroke.Color = Style.Dark ? Ui.Dim : new Color(unchecked((int)0xFF455A60)); stroke.StrokeWidth = Ui.Dp(1.5f);
         g.DrawLine(x, y, x + w, y, stroke); g.DrawLine(x, y - t, x, y, stroke); g.DrawLine(x + w, y - t, x + w, y, stroke);
         label.Color = stroke.Color; label.TextAlign = Paint.Align.Left; float ts = label.TextSize; label.TextSize = ts * .82f;

@@ -106,12 +106,12 @@ def main():
 
     press("^Fläche$")
     for p in ((300, 300), (5000, 300), (5000, 6700), (300, 6700)):
-        a = corner(*p); tap(a[0] + (10 if p[0] < 1000 else -10), a[1] + (-10 if p[1] < 1000 else 10))
+        a = corner(*p); tap(a[0] + (4 if p[0] < 1000 else -4), a[1] + (-4 if p[1] < 1000 else 4))
     shot("flaeche"); press("^Fertig$"); print("Fläche:", find(r"^30\.08", 10)[2])
 
     press("^Winkel$")
     for p in ((300, 6700), (300, 300), (5000, 300)):
-        a = corner(*p); tap(a[0] + 8, a[1] - 8 if p[1] < 1000 else a[1] + 8)
+        a = corner(*p); tap(a[0] + 4, a[1] - 4 if p[1] < 1000 else a[1] + 4)
     print("Winkel:", find(r"^90\.0", 10)[2]); shot("winkel")
 
     # Lupe: Finger liegen lassen
