@@ -37,4 +37,5 @@ if (args.Length == 3 && args[0] == "dxf") // Umwandlung DWG → DXF, mit Verglei
     return 0;
 }
 if (args.Length == 2 && args[0] == "demo") { CadFile.WriteDxf(Demo.Create(), args[1]); return 0; }
+if (args.Length == 2 && args[0] == "testpdf") { File.WriteAllBytes(args[1], SelfTest.MakePdf(0)); return 0; }
 return SelfTest.Run(args.Length > 0 ? args[0] : null);

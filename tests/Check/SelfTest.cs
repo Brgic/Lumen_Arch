@@ -133,7 +133,7 @@ static class SelfTest
     }
 
     /// <summary>Kleines PDF von Hand: A4 quer, Plan 1:50, CAD-Ebenen, Bögen als Bézierkurven, gedrehter Text.</summary>
-    static byte[] MakePdf(int rotate)
+    public static byte[] MakePdf(int rotate)
     {
         string F(double mm) => (mm * 72 / 25.4).ToString("0.######", CultureInfo.InvariantCulture);
         var c = new StringBuilder();
@@ -199,11 +199,11 @@ static class SelfTest
         var s = SceneBuilder.Build(Demo.Create());
         foreach (double z in new[] { 1, 40, 1e5, 1e9 })
         {
-            var v = View.Fit(s.Extents, 1080, 2000, 40); v.K *= z; v.X = 300; v.Y = 300;
+            var v = Camera.Fit(s.Extents, 1080, 2000, 40); v.K *= z; v.X = 300; v.Y = 300;
             var p = new Probe(); new Renderer().Draw(s, v, p, new RenderStyle { Dp = 3 });
             Ok(p.Max < 1e5, "Koordinaten bleiben klein bei Zoom " + z + ": " + p.Max);
         }
-        Ok(!new Renderer().Draw(Big(), View.Fit(new Box { X1 = 100, Y1 = 100 }, 100, 100, 0), new Probe(), new RenderStyle(), () => true), "Abbruch");
+        Ok(!new Renderer().Draw(Big(), Camera.Fit(new Box { X1 = 100, Y1 = 100 }, 100, 100, 0), new Probe(), new RenderStyle(), () => true), "Abbruch");
     }
 
     static Scene Big()

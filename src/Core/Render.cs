@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Lumen.Arch;
 
 /// <summary>Bildschirmausschnitt: Welt → Pixel, y nach unten.</summary>
-public struct View
+public struct Camera
 {
     public double X, Y, K; // Weltpunkt in der Bildmitte, Pixel pro Einheit
     public double W, H;
@@ -12,12 +12,12 @@ public struct View
     public readonly double Py(double y) => H / 2 - (y - Y) * K;
     public readonly P2 World(double px, double py) => new(X + (px - W / 2) / K, Y + (H / 2 - py) / K);
     public readonly P2 Screen(P2 p) => new(Px(p.X), Py(p.Y));
-    public static View Fit(Box b, double w, double h, double pad)
+    public static Camera Fit(Box b, double w, double h, double pad)
     {
         double bw = Math.Max(b.W, 1e-9), bh = Math.Max(b.H, 1e-9);
         double k = Math.Min(Math.Max(1, w - 2 * pad) / bw, Math.Max(1, h - 2 * pad) / bh);
         if (b.W < 1e-9 && b.H < 1e-9) k = 1;
-        return new View { X = b.Center.X, Y = b.Center.Y, K = k, W = w, H = h };
+        return new Camera { X = b.Center.X, Y = b.Center.Y, K = k, W = w, H = h };
     }
 }
 
@@ -68,7 +68,7 @@ public sealed class Renderer
     }
 
     /// <summary>Zeichnet alles Sichtbare. Bricht ab und liefert false, sobald cancel wahr wird.</summary>
-    public bool Draw(Scene s, in View v, IPainter painter, RenderStyle st, Func<bool> cancel = null)
+    public bool Draw(Scene s, in Camera v, IPainter painter, RenderStyle st, Func<bool> cancel = null)
     {
         g = painter; n = 0;
         P2 a = v.World(0, v.H), b = v.World(v.W, 0);
@@ -170,7 +170,7 @@ public sealed class Renderer
 
     void Flush() { if (n > 0) g.Segments(buf, n, col, wid); n = 0; }
 
-    void Dot(in View v, P2 c) { P2 o = v.Screen(c); Seg(o.X - .4, o.Y, o.X + .4, o.Y); }
+    void Dot(in Camera v, P2 c) { P2 o = v.Screen(c); Seg(o.X - .4, o.Y, o.X + .4, o.Y); }
 
     void Seg(double x0, double y0, double x1, double y1)
     {

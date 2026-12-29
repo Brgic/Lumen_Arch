@@ -43,7 +43,7 @@ sealed class SvgPainter : IPainter
     public static void Save(Scene s, string file, int w, int h, bool dark, Box? area = null)
     {
         var p = new SvgPainter(); var st = new RenderStyle { Dark = dark };
-        new Renderer().Draw(s, View.Fit(area ?? s.Extents, w, h, 20), p, st);
+        new Renderer().Draw(s, Camera.Fit(area ?? s.Extents, w, h, 20), p, st);
         string bg = "#" + (st.Background & 0xFFFFFF).ToString("X6");
         File.WriteAllText(file, $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" style=\"background:{bg}\">\n{p.b}</svg>");
     }

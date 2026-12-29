@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lumen-Logo „Lichtspalt“, die Kante des Spalts trägt hier Massstriche -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="331.2" android:viewportHeight="331.2">
+    <group android:translateX="73.6" android:translateY="73.6">
+        <clip-path android:pathData="M40,0 H144 A40,40 0 0 1 184,40 V144 A40,40 0 0 1 144,184 H40 A40,40 0 0 1 0,144 V40 A40,40 0 0 1 40,0 Z" />
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M0,0 H107 V184 H0 Z M73,26 H107 V33 H73 Z M87,47 H107 V54 H87 Z M73,68 H107 V75 H73 Z M87,89 H107 V96 H87 Z M73,110 H107 V117 H73 Z M87,131 H107 V138 H87 Z M73,152 H107 V159 H73 Z " />
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M128,0 H184 V168 H172.8 Z" />
+    </group>
+</vector>

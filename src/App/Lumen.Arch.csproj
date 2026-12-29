@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Lumen.Arch.App</RootNamespace>
+    <AssemblyName>Lumen.Arch</AssemblyName>
+    <ApplicationId>ch.lumen.arch</ApplicationId>
+    <LumenBuild Condition="'$(LumenBuild)' == ''">1</LumenBuild>
+    <ApplicationVersion>$(LumenBuild)</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <RuntimeIdentifiers Condition="'$(LumenEmulator)' != 'true'">android-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifiers Condition="'$(LumenEmulator)' == 'true'">android-x64</RuntimeIdentifiers>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <NoWarn>$(NoWarn);CA1422;CA1416;CS0618;XA4211</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Core\Lumen.Arch.Core.csproj" />
+    <!-- ACadSharp liest seine Objektfelder per Reflection: nichts davon wegkürzen -->
+    <TrimmerRootAssembly Include="ACadSharp" />
+  </ItemGroup>
+</Project>
