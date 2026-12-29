@@ -82,6 +82,9 @@ def pick(name):
 
 
 def main():
+    # Fehlerfenster fremder Apps (z. B. Startbildschirm des Emulators) würden die Bedienung verdecken
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+    adb("shell", "am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS", check=False)
     adb("install", "-r", apk)
     adb("push", pdf, "/sdcard/Download/testplan.pdf")
     adb("push", dwg, "/sdcard/Download/beispiel.dwg")
