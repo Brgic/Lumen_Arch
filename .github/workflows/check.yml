@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-        with: { submodules: recursive }
+        with: { submodules: recursive, fetch-depth: 0 } # Versionsnummer = Anzahl Commits
       - uses: actions/setup-dotnet@v5
         with: { dotnet-version: 10.0.x }
       - uses: actions/setup-java@v5
@@ -39,7 +39,7 @@ jobs:
 
       - name: App bauen
         run: |
-          dotnet build src/App -c Release -p:LumenBuild=${{ github.run_number }} -o out/arm64
+          dotnet build src/App -c Release -p:LumenBuild=$(git rev-list --count HEAD) -o out/arm64
           ls -la out/arm64/*.apk
 
       - name: Keine Internet-Berechtigung
@@ -66,13 +66,13 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: python3 tests/emulator/run.py out/x64/ch.lumen.arch-Signed.apk out/testplan.pdf out/beispiel.dwg shots
+          script: python3 tests/emulator/run.py out/x64/ch.lumen.arch-Signed.apk out/testplan.pdf out/beispiel.dwg third_party/ACadSharp/samples/pdf-definition.pdf shots
 
-      # Bilder und unsignierte APK des letzten Laufs liegen im Zweig „pruefbilder“ (immer nur ein Stand)
+      # Bilder und mit Testschlüssel signierte APK des letzten Laufs liegen im Zweig „pruefbilder“ (immer nur ein Stand)
       - name: Bilder ablegen
         if: always()
         run: |
-          mkdir -p shots && cp out/arm64/ch.lumen.arch.apk shots/unsigniert.apk || true
+          mkdir -p shots && cp out/arm64/ch.lumen.arch-Signed.apk shots/testschluessel.apk || true
           cd shots && git init -q -b pruefbilder
           git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A && git commit -qm "Prüfbilder zu ${GITHUB_SHA::7}"

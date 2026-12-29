@@ -1,7 +1,7 @@
 """Bedient die App auf einem Emulator und macht von jedem Schritt ein Bild."""
 import os, re, subprocess, sys, time
 
-apk, pdf, dwg, out = sys.argv[1:5]
+apk, pdf, dwg, scan, out = sys.argv[1:6]
 os.makedirs(out, exist_ok=True)
 PKG = "ch.lumen.arch"
 step = 0
@@ -85,6 +85,7 @@ def main():
     adb("install", "-r", apk)
     adb("push", pdf, "/sdcard/Download/testplan.pdf")
     adb("push", dwg, "/sdcard/Download/beispiel.dwg")
+    adb("push", scan, "/sdcard/Download/scan.pdf")
     size = adb("shell", "wm", "size").decode()
     w, h = map(int, re.findall(r"(\d+)x(\d+)", size)[-1])
     adb("shell", "am", "start", "-W", "-n", PKG + "/.HomeActivity")
@@ -103,6 +104,11 @@ def main():
     tap(x0 + 14, y0 - 12); shot("ein-punkt"); tap(x1 - 12, y1 - 14); time.sleep(1); shot("distanz")
     text = find(r"^4\.700 m$", 10)[2]
     print("Distanz:", text)
+
+    # Zwei Finger: vergrössern, dann mit einem Finger schieben, dann wieder alles zeigen
+    pinch(w, h); time.sleep(1.5); shot("gezoomt")
+    press("^Ansicht$"); adb("shell", "input", "swipe", str(w // 2), str(h // 2), str(w // 4), str(h // 3), "300"); time.sleep(1); shot("verschoben")
+    press("Ganzen Plan zeigen"); time.sleep(1)
 
     press("^Fläche$")
     for p in ((300, 300), (5000, 300), (5000, 6700), (300, 6700)):
@@ -134,12 +140,38 @@ def main():
     find("Im Plan steht 1:50"); press("Umwandeln und öffnen"); find("Distanz", 90); time.sleep(3); shot("pdf-als-dxf")
     press("^Ebenen$"); find("A-WAND"); shot("pdf-ebenen"); back(); back()
 
+    # Gescanntes PDF ohne Linien: wird als Bild hinterlegt
+    pick("scan.pdf"); find("ist ein Scan", 60); time.sleep(1); shot("scan-optionen"); press("Umwandeln und öffnen"); find("Distanz", 90); time.sleep(3); shot("scan"); back()
+
     # Echte DWG-Datei
     pick("beispiel.dwg"); find("Distanz", 90); time.sleep(4); shot("dwg")
     press("Modell"); time.sleep(1); shot("layouts"); back()
     press("^Menü$"); press("Über diese Datei"); time.sleep(1); shot("dateiinfo"); back(); back()
     find("Zuletzt geöffnet"); shot("startseite-voll"); alive()
     print("ALLES GUT")
+
+
+def pinch(w, h):
+    adb("root", check=False); time.sleep(3); adb("wait-for-device")
+    info = adb("shell", "getevent", "-pl").decode()
+    dev = mx = my = None
+    for part in info.split("add device")[1:]:
+        if "ABS_MT_POSITION_X" in part and dev is None:
+            dev = re.search(r"(/dev/input/event\d+)", part).group(1)
+            mx, my = (int(re.search(n + r".*max (\d+)", part).group(1)) for n in ("ABS_MT_POSITION_X", "ABS_MT_POSITION_Y"))
+    c = []
+    def ev(t, k, v): c.append(f"sendevent {dev} {t} {k} {v}")
+    def at(slot, x, y): ev(3, 47, slot); ev(3, 53, int(x * mx / w)); ev(3, 54, int(y * my / h))
+    cx, cy = w / 2, h / 2
+    for s_ in (0, 1):
+        ev(3, 47, s_); ev(3, 57, 100 + s_); at(s_, cx + (-1 if s_ == 0 else 1) * 90, cy)
+        ev(1, 330, 1) if s_ == 0 else None; ev(0, 0, 0)
+    for i in range(1, 13):
+        for s_ in (0, 1): at(s_, cx + (-1 if s_ == 0 else 1) * (90 + i * 25), cy)
+        ev(0, 0, 0)
+    for s_ in (0, 1): ev(3, 47, s_); ev(3, 57, -1)
+    ev(1, 330, 0); ev(0, 0, 0)
+    adb("shell", "\n".join(c))
 
 
 def nodes_plan(k, cx, w):

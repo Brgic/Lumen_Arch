@@ -143,6 +143,8 @@ sealed class Sheet : Dialog
         w.SetLayout(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent);
         w.DecorView.SetPadding(0, 0, 0, 0); w.SetDimAmount(.45f); w.SetWindowAnimations(Android.Resource.Style.AnimationInputMethod);
         w.SetSoftInputMode(SoftInput.AdjustResize);
+        w.SetNavigationBarColor(Ui.Card);
+        if (OperatingSystem.IsAndroidVersionAtLeast(30)) w.SetDecorFitsSystemWindows(false); // bis ganz unten reichen
         scroll.SetOnApplyWindowInsetsListener(new Insets((_, _, _, b) => Body.SetPadding(Ui.Dp(16), Ui.Dp(8), Ui.Dp(16), Ui.Dp(20) + b), true));
     }
 

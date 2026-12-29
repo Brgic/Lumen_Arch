@@ -107,6 +107,13 @@ public sealed class ViewerActivity : Activity
         p.SetMargins(0, 0, inR + Ui.Dp(14), inB + up); side.LayoutParameters = p;
     }
 
+    /// <summary>Uhr und Akku dunkel auf hellem Plan.</summary>
+    void Bars()
+    {
+        var f = SystemUiFlags.LightStatusBar | SystemUiFlags.LightNavigationBar;
+        Window.DecorView.SystemUiVisibility = plan.Style.Dark ? 0 : (StatusBarVisibility)f;
+    }
+
     void Toggles()
     {
         void S(ImageButton b, bool on) { b.ImageTintList = ColorStateList.ValueOf(on ? Ui.OnPrimaryC : Ui.Faint); b.Background = Ui.Press(on ? Ui.PrimaryC : Ui.Card, 23); }
@@ -238,7 +245,7 @@ public sealed class ViewerActivity : Activity
             var s = SceneBuilder.Build(f.Doc); string sp = "";
             if (s.Prims.Count == 0 && f.Layouts.Count > 0) { s = SceneBuilder.Build(f.Doc, f.Layouts[0]); sp = f.Layouts[0].Name; }
             var img = Underlay(planId, s); if (img != null) s.Extents = s.Fit();
-            return () => { if (e != null) Store.Touch(planId, name, kind); id = planId; file = f; state = st; plan.Style.Dark = !st.Light; plan.Style.Weights = st.Weights; Show(s, img, sp); };
+            return () => { if (e != null) Store.Touch(planId, name, kind); id = planId; file = f; state = st; plan.Style.Dark = !st.Light; plan.Style.Weights = st.Weights; Bars(); Show(s, img, sp); };
         });
     }
 
@@ -370,15 +377,15 @@ public sealed class ViewerActivity : Activity
     // ------------------------------------------------------------------ Blätter
     void Chips(Sheet s, string[] names, int sel, Action<int> pick)
     {
-        var all = new List<TextView>(); LinearLayout row = null;
+        var all = new List<TextView>(); LinearLayout row = null; int cols = names.Length == 4 ? 4 : 3;
         void Paint() { for (int k = 0; k < all.Count; k++) { all[k].Background = Ui.Press(k == sel ? Ui.PrimaryC : Ui.CardHi, 18); all[k].SetTextColor(k == sel ? Ui.OnPrimaryC : Ui.Dim); } }
         for (int i = 0; i < names.Length; i++)
         {
-            int k = i; if (i % 3 == 0) { row = Ui.Box(this, false); s.Add(row.At(-1, -2, 0, 0, 0, 0, 8)); }
-            var t = Ui.Label(this, names[i], 15, Ui.Dim, Ui.Medium); t.Gravity = GravityFlags.Center; t.SetMinHeight(Ui.Dp(44)); t.Clickable = true; t.SetSingleLine(true);
-            t.Click += (_, _) => { sel = k; Paint(); pick(k); }; all.Add(t); row.AddView(t.At(0, -2, 1, i % 3 == 0 ? 0 : 8));
+            int k = i; if (i % cols == 0) { row = Ui.Box(this, false); s.Add(row.At(-1, -2, 0, 0, 0, 0, 8)); }
+            var t = Ui.Label(this, names[i], 15, Ui.Dim, Ui.Medium); t.Gravity = GravityFlags.Center; t.SetSingleLine(true); t.SetMinHeight(Ui.Dp(44)); t.Clickable = true; // Mindesthöhe erst nach der Einzeiligkeit, sonst wird sie verworfen
+            t.Click += (_, _) => { sel = k; Paint(); pick(k); }; all.Add(t); row.AddView(t.At(0, 44, 1, i % cols == 0 ? 0 : 8));
         }
-        for (int i = names.Length; i % 3 != 0; i++) row.AddView(new View(this).At(0, 1, 1, 8));
+        for (int i = names.Length; i % cols != 0; i++) row.AddView(new View(this).At(0, 1, 1, 8));
         Paint();
     }
 
@@ -429,7 +436,7 @@ public sealed class ViewerActivity : Activity
         R(Resource.Drawable.i_ruler, "Einheit und Massstab", plan.Scene.Name + " · " + UnitName(plan.Scene.MmPerUnit) + (Math.Abs(plan.Ruler.Factor - 1) > 1e-9 ? " · kalibriert" : ""), UnitSheet);
         R(Resource.Drawable.i_list, "Messungen", plan.Marks.Count == 0 ? "Noch keine" : plan.Marks.Count + " in dieser Ansicht", MarksSheet);
         if (file.Layouts.Count > 0) R(Resource.Drawable.i_sheet, "Modell und Layouts", file.Layouts.Count + " Planblätter", LayoutSheet);
-        s.Add(Toggle("Heller Hintergrund", null, !plan.Style.Dark, on => { plan.Style.Dark = !on; plan.Refresh(); }));
+        s.Add(Toggle("Heller Hintergrund", null, !plan.Style.Dark, on => { plan.Style.Dark = !on; Bars(); plan.Refresh(); }));
         s.Add(Toggle("Linienstärken", null, plan.Style.Weights, on => { plan.Style.Weights = on; plan.Refresh(); }));
         R(Resource.Drawable.i_save, "Als DXF speichern", "Zeichnung ohne deine Messungen", Export);
         R(Resource.Drawable.i_info, "Über diese Datei", null, InfoSheet);
@@ -443,8 +450,8 @@ public sealed class ViewerActivity : Activity
         H("Eine Einheit in der Zeichnung ist", plan.Scene.Guessed ? "Die Datei nennt keine brauchbare Einheit. Aus der Plangrösse geschätzt, bitte an einem Mass prüfen." : "Steht so in der Datei. Nur ändern, wenn die Masse nicht stimmen.");
         double[] mm = { 1, 10, 1000, 25.4 };
         Chips(s, new[] { "mm", "cm", "m", "Zoll" }, Array.IndexOf(mm, plan.Scene.MmPerUnit), k => { state.MmPerUnit = plan.Scene.MmPerUnit = plan.Ruler.MmPerUnit = mm[k]; plan.Scene.Guessed = false; Rescale(); });
-        H("Masse anzeigen in", "Automatisch: unter einem Meter in mm, darüber in m");
-        Chips(s, new[] { "Automatisch", "mm", "cm", "m" }, (int)plan.Ruler.Unit, k => { plan.Ruler.Unit = (Unit)k; Rescale(); });
+        H("Masse anzeigen in", "Auto: unter einem Meter in mm, darüber in m");
+        Chips(s, new[] { "Auto", "mm", "cm", "m" }, (int)plan.Ruler.Unit, k => { plan.Ruler.Unit = (Unit)k; Rescale(); });
         bool cal = Math.Abs(plan.Ruler.Factor - 1) > 1e-9;
         H("Kalibrieren", cal ? FormattableString.Invariant($"Alle Masse werden mit {plan.Ruler.Factor:0.#####} multipliziert.") : "Miss eine Strecke, deren echte Länge du kennst, und gib sie ein. Nützlich bei verkleinert gedruckten PDFs und Scans.");
         s.Add(Ui.Button(this, "Bekannte Strecke messen", true, () => { s.Dismiss(); Use(Tool.Calibrate); }).At(-1, -2));

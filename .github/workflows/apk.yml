@@ -1,0 +1,68 @@
+name: APK bauen
+
+# Läuft nur, wenn man es von Hand startet.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write # für das Release mit der APK
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  # SHA-256 des Zertifikats (öffentlich). Passt der eingetragene Schlüssel nicht dazu, bricht der Bau ab.
+  CERT: 89f4afaf17cf5a4a1d782ee5c6504e8c5c87c156449fa3fa3b88e60db374d9b3
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { submodules: recursive, fetch-depth: 0 } # Versionsnummer = Anzahl Commits
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: 10.0.x }
+      - uses: actions/setup-java@v5
+        with: { distribution: microsoft, java-version: '21' }
+      - run: dotnet workload install android
+
+      - name: Testen
+        run: dotnet run --project tests/Check -c Release -- third_party/ACadSharp/samples
+
+      - name: APK bauen und signieren
+        env:
+          LUMEN_KEY: ${{ secrets.LUMEN_KEY }}
+          KEYFILE: ${{ runner.temp }}/lumen.p12
+          KEYPASS: lumenarch
+        run: |
+          if [ -z "$LUMEN_KEY" ]; then
+            echo "::error::Das Secret LUMEN_KEY fehlt (Settings > Secrets and variables > Actions)"
+            exit 1
+          fi
+          trap 'rm -f "$KEYFILE"' EXIT
+          printf '%s' "$LUMEN_KEY" | base64 -di > "$KEYFILE" || true
+          GOT=$(keytool -exportcert -keystore "$KEYFILE" -storepass "$KEYPASS" -alias lumen 2>/dev/null | sha256sum | cut -d' ' -f1)
+          if [ "$GOT" != "$CERT" ]; then
+            echo "::error::LUMEN_KEY ist unvollständig oder ein anderer Schlüssel"
+            exit 1
+          fi
+          dotnet build src/App -c Release -o out/arm64 -p:LumenBuild=$(git rev-list --count HEAD) \
+            -p:AndroidKeyStore=true -p:AndroidSigningKeyStore="$KEYFILE" -p:AndroidSigningKeyAlias=lumen \
+            -p:AndroidSigningStorePass=env:KEYPASS -p:AndroidSigningKeyPass=env:KEYPASS
+          cp out/arm64/ch.lumen.arch-Signed.apk LumenArch.apk
+
+      - name: Signatur und Berechtigungen der fertigen APK prüfen
+        run: |
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$TOOLS/apksigner" verify --print-certs LumenArch.apk | tee certs.txt
+          grep -q "$CERT" certs.txt
+          "$TOOLS/aapt2" dump permissions LumenArch.apk | tee rechte.txt
+          test -s rechte.txt
+          if grep -q "android.permission.INTERNET" rechte.txt; then echo "::error::Internet-Berechtigung gefunden"; exit 1; fi
+
+      - name: Als Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/.*<ApplicationDisplayVersion>\(.*\)<.*/\1/p' src/App/Lumen.Arch.csproj); B=$(git rev-list --count HEAD)
+          gh release create "v$V-$B" LumenArch.apk --target "$GITHUB_SHA" --latest \
+            --title "Lumen Arch $V (Build $B)" --notes "SHA-256 der APK: $(sha256sum LumenArch.apk | cut -d' ' -f1)"
