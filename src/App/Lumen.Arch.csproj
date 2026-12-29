@@ -18,6 +18,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Core\Lumen.Arch.Core.csproj" />
     <!-- ACadSharp liest seine Objektfelder per Reflection: nichts davon wegkürzen -->
-    <TrimmerRootAssembly Include="ACadSharp" />
+    <TrimmerRootAssembly Include="ACadSharp" RootMode="All" />
   </ItemGroup>
 </Project>
