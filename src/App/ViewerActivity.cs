@@ -63,7 +63,7 @@ public sealed class ViewerActivity : Activity
         finish = Ui.Button(this, "Fertig", true, () => plan.Finish()); finish.SetMinHeight(Ui.Dp(44)); finish.SetPadding(Ui.Dp(18), 0, Ui.Dp(18), 0);
         status = Ui.Box(this, false, Ui.Box(this, true, big, detail).At(0, -2, 1), undo.At(44, 44), finish.At(-2, 44, 0, 6));
         status.SetPadding(Ui.Dp(18), Ui.Dp(10), Ui.Dp(10), Ui.Dp(10)); status.Background = Ui.Round(Ui.Card, 24); status.Elevation = Ui.Dp(3); status.Visibility = ViewStates.Gone;
-        status.LayoutChange += (_, e) => { if (e.Bottom - e.Top != e.OldBottom - e.OldTop) status.Post(() => { Side(); plan.Invalidate(); }); };
+        status.LayoutChange += (_, e) => { if (e.Bottom - e.Top != e.OldBottom - e.OldTop) status.Post(() => { LiftUp(); plan.Invalidate(); }); };
         root.AddView(status, new FrameLayout.LayoutParams(-1, -2, GravityFlags.Bottom));
 
         tools = Ui.Box(this, false); tools.Background = Ui.Round(Ui.Card, 28); tools.SetPadding(Ui.Dp(4), Ui.Dp(4), Ui.Dp(4), Ui.Dp(4)); tools.Elevation = Ui.Dp(3);
@@ -95,11 +95,11 @@ public sealed class ViewerActivity : Activity
         inL = l; inT = t; inR = r; inB = b; int m = Ui.Dp(12);
         void M(View v, int le, int to, int ri, int bo) { var p = (FrameLayout.LayoutParams)v.LayoutParameters; p.SetMargins(le, to, ri, bo); v.LayoutParameters = p; }
         M(top, l + m, t + Ui.Dp(8), r + m, 0); M(tools, l + m, 0, r + m, b + Ui.Dp(10));
-        M(status, l + m, 0, r + m, b + Ui.Dp(10 + 66 + 10)); Side();
+        M(status, l + m, 0, r + m, b + Ui.Dp(10 + 66 + 10)); LiftUp();
         plan.PadTop = t + Ui.Dp(8 + 56); plan.PadBottom = b + Ui.Dp(10 + 66);
     }
 
-    void Side()
+    void LiftUp()
     {
         int lift = status.Visibility == ViewStates.Visible ? Math.Max(status.Height, Ui.Dp(64)) + Ui.Dp(10) : 0, up = Ui.Dp(10 + 66 + 14) + lift;
         plan.Lift = lift;
@@ -131,7 +131,7 @@ public sealed class ViewerActivity : Activity
         status.Visibility = t == Tool.Pan ? ViewStates.Gone : ViewStates.Visible;
         finish.Visibility = t is Tool.Chain or Tool.Area && plan.Current?.Valid == true ? ViewStates.Visible : ViewStates.Gone;
         undo.Visibility = measuring && (plan.Current != null || (plan.Marks.Count > 0 && t != Tool.Calibrate)) ? ViewStates.Visible : ViewStates.Gone;
-        Side();
+        LiftUp();
         if (t == Tool.Info) { if (plan.Picked == null) { big.Text = "Objekt antippen"; detail.Text = "Zeigt Länge, Radius, Fläche und Ebene"; } return; }
         if (!measuring) return;
         string snapText = plan.SnapText is { } s ? "Fang: " + s : null;
