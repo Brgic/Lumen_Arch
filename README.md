@@ -80,7 +80,11 @@ Ein Release entsteht unter Actions mit „APK bauen“.
 
 </details>
 
-## Verwendet
+## Lizenz
+
+[MIT](LICENSE): Der Code darf frei verwendet, geändert und weitergegeben werden, auch kommerziell. Der Lizenztext mit dem Copyright-Hinweis muss dabei bleiben. Es gibt keine Gewährleistung.
+
+Die verwendeten Teile behalten ihre eigenen Lizenzen:
 
 [ACadSharp](https://github.com/DomCR/ACadSharp) (MIT) · [PdfPig](https://github.com/UglyToad/PdfPig) (Apache 2.0) · Roboto Flex ([SIL Open Font License](src/App/Assets/RobotoFlex-OFL.txt))
 
