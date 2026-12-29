@@ -32,7 +32,7 @@ public sealed class ViewerActivity : Activity
     TextView finish; ImageButton undo, snap, ortho;
     readonly Dictionary<Tool, LinearLayout> toolViews = new();
     string id, name = "Plan", kind = ""; CadFile file; PlanState state = new(); string space = "";
-    bool alive = true; string exportFrom;
+    bool alive = true; string exportFrom, exportLost = "";
 
     // ------------------------------------------------------------------ Aufbau
     protected override void OnCreate(Bundle b)
@@ -523,7 +523,7 @@ public sealed class ViewerActivity : Activity
         Work("Schreibe DXF …", () =>
         {
             string t = Path.Combine(CacheDir.AbsolutePath, "export.dxf");
-            if (kind == "DWG") file.ExportDxf(t); else File.Copy(Store.Cad(id), t, true); // DXF bleibt unverändert
+            exportLost = ""; if (kind == "DWG") exportLost = string.Join(", ", file.ExportDxf(t).Select(x => x.Value + " × " + x.Key)); else File.Copy(Store.Cad(id), t, true); // DXF bleibt unverändert
             return () =>
             {
                 exportFrom = t; var i = new Intent(Intent.ActionCreateDocument); i.AddCategory(Intent.CategoryOpenable); i.SetType("application/dxf");
@@ -541,7 +541,7 @@ public sealed class ViewerActivity : Activity
         Work("Speichere …", () =>
         {
             using (var o = ContentResolver.OpenOutputStream(uri, "wt") ?? throw new IOException("Der Speicherort lässt sich nicht beschreiben.")) using (var f = File.OpenRead(exportFrom)) f.CopyTo(o);
-            return () => Ui.Toast(this, "DXF gespeichert");
+            return () => Ui.Toast(this, exportLost.Length == 0 ? "DXF gespeichert" : "DXF gespeichert. Nicht enthalten: " + exportLost);
         }, () => { });
     }
 }

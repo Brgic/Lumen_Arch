@@ -5,8 +5,11 @@ using System.Linq;
 using System.Text;
 using ACadSharp;
 using ACadSharp.Entities;
+using ACadSharp.Entities.AecEntities;
+using ACadSharp.Entities.Mechanical;
 using ACadSharp.IO;
 using ACadSharp.Objects;
+using ACadSharp.Tables;
 using ACadSharp.XData;
 using CSMath;
 
@@ -83,14 +86,39 @@ public sealed class CadFile
         "AC1021" => "2007–2009", "AC1024" => "2010–2012", "AC1027" => "2013–2017", "AC1032" => "2018 und neuer", var s => s
     };
 
-    /// <summary>Schreibt die Zeichnung als DXF; ältere Formate werden auf 2013 angehoben, weil sonst Tabellen verloren gehen.</summary>
-    public void ExportDxf(string path)
+    /// <summary>
+    /// Schreibt die Zeichnung als DXF; ältere Formate werden auf 2013 angehoben, weil sonst Tabellen verloren gehen.
+    /// Fachobjekte gehen als einfache Linien und Texte mit. Liefert, was sich gar nicht schreiben liess (Art → Anzahl).
+    /// </summary>
+    public Dictionary<string, int> ExportDxf(string path)
     {
+        var lost = new Dictionary<string, int>();
+        var added = new List<(BlockRecord block, Entity e)>();
         var v = Doc.Header.Version;
-        if (v < ACadVersion.AC1027) Doc.Header.Version = ACadVersion.AC1027;
-        try { WriteDxf(Doc, path); }
-        finally { Doc.Header.Version = v; }
+        try
+        {
+            var explode = SceneBuilder.Exploder(Doc);
+            foreach (var b in Doc.BlockRecords.ToList())
+                foreach (var e in b.Entities.Where(Unwritable).ToList())
+                {
+                    if (e.IsInvisible) continue;
+                    var plain = e.HasProxyGeometries ? explode(e) : new List<Entity>();
+                    if (plain.Count == 0) { lost.TryGetValue(e.ObjectName, out int n); lost[e.ObjectName] = n + 1; }
+                    foreach (var x in plain) { b.Entities.Add(x); added.Add((b, x)); }
+                }
+            if (v < ACadVersion.AC1027) Doc.Header.Version = ACadVersion.AC1027;
+            WriteDxf(Doc, path);
+        }
+        finally
+        {
+            Doc.Header.Version = v;
+            foreach (var (b, e) in added) b.Entities.Remove(e); // die offene Zeichnung bleibt, wie sie war
+        }
+        return lost;
     }
+
+    /// <summary>Objektarten, die ACadSharp beim Schreiben von DXF auslässt.</summary>
+    static bool Unwritable(Entity e) => e is UnknownEntity or AecEntity or MechanicalEntity or NurbSurface or Shape;
 
     public static void WriteDxf(CadDocument doc, string path)
     {

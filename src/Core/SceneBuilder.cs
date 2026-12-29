@@ -840,6 +840,7 @@ public sealed class SceneBuilder
         if (b.Count == 2) pts = new() { Px(b[0].X, b[0].Y), Px(b[1].X, b[0].Y), Px(b[1].X, b[1].Y), Px(b[0].X, b[1].Y) };
         else if (b.Count > 2) pts = b.Select(q => Px(q.X, q.Y)).ToList();
         else pts = new() { Px(-.5, -.5), Px(sx - .5, -.5), Px(sx - .5, sy - .5), Px(-.5, sy - .5) };
+        if (pts.Count > 3 && pts[0].Dist(pts[^1]) < 1e-9) pts.RemoveAt(pts.Count - 1); // DXF wiederholt den ersten Punkt am Schluss
         if (w is Wipeout)
         {
             var f = Style(w, c, "Abdeckung", false); f.Kind = PrimKind.Fill; f.Color = Scene.Bg; f.Pts = pts.ToArray();
@@ -915,6 +916,63 @@ public sealed class SceneBuilder
             if (full) k.Sweep = Geo.Tau; else if (ccw) { k.A0 = t0; k.Sweep = Sweep(t0, t1); } else { k.A0 = t1; k.Sweep = Sweep(t1, t0); }
             Add(k, c);
         }
+    }
+
+    /// <summary>
+    /// Wandelt Fachobjekte, die sich nicht als DXF schreiben lassen (Wände, Türen, Fenster …), in gewöhnliche Linien, Bögen, Flächen und Texte um.
+    /// Ebene, Farbe, Linientyp und Strichstärke bleiben. Die neuen Objekte gehören noch zu keiner Zeichnung.
+    /// </summary>
+    public static Func<Entity, List<Entity>> Exploder(CadDocument doc)
+    {
+        var b = new SceneBuilder(doc);
+        return e =>
+        {
+            b.s.Prims.Clear();
+            var c = b.Root();
+            try { b.Proxy(e, c); } catch (Exception x) when (x is not OutOfMemoryException) { }
+            int own = b.Style(e, c, "").Color;
+            return b.s.Prims.Select(p => Plain(p, e, own)).ToList();
+        };
+    }
+
+    static Entity Plain(Prim p, Entity src, int own)
+    {
+        static XYZ At(P2 q) => new(q.X, q.Y, 0);
+        Entity e;
+        switch (p.Kind)
+        {
+            case PrimKind.Text:
+                double h = p.Pts[2].Len;
+                e = new TextEntity(p.Text) { InsertPoint = At(p.Pts[0]), Height = h, Rotation = Math.Atan2(p.Pts[1].Y, p.Pts[1].X), WidthFactor = p.Pts[1].Len / h };
+                break;
+            case PrimKind.Fill:
+                var hatch = new Hatch { IsSolid = true, Pattern = HatchPattern.Solid };
+                var path = new Hatch.BoundaryPath { Flags = BoundaryPathFlags.External | BoundaryPathFlags.Polyline };
+                path.Edges.Add(new Hatch.BoundaryPath.Polyline(p.Pts.Select(At), true));
+                hatch.Paths.Add(path); e = hatch;
+                break;
+            case PrimKind.Arc when p.Round:
+                double r = p.Pts[1].Len, u = Math.Atan2(p.Pts[1].Y, p.Pts[1].X);
+                if (p.FullArc) { e = new Circle(At(p.Pts[0]), r); break; }
+                bool ccw = (P2.Cross(p.Pts[1], p.Pts[2]) > 0) == (p.Sweep > 0);
+                double a = u + (P2.Cross(p.Pts[1], p.Pts[2]) > 0 ? p.A0 : -p.A0), w = Math.Abs(p.Sweep);
+                if (!ccw) a -= w;
+                a = (a % Geo.Tau + Geo.Tau) % Geo.Tau;
+                e = new Arc(At(p.Pts[0]), r, a, (a + w) % Geo.Tau);
+                break;
+            default:
+                var pts = p.Kind == PrimKind.Arc ? p.Flatten() : p.Pts.ToList();
+                if (pts.Count == 2 && !p.Closed) { e = new Line(At(pts[0]), At(pts[1])); break; }
+                var pl = new LwPolyline { IsClosed = p.Closed, ConstantWidth = p.Width };
+                foreach (var q in pts) pl.Vertices.Add(new LwPolyline.Vertex(q.X, q.Y));
+                e = pl;
+                break;
+        }
+        if (src.Layer != null) e.Layer = src.Layer;
+        if (src.LineType != null) e.LineType = src.LineType;
+        e.LineTypeScale = src.LineTypeScale; e.LineWeight = src.LineWeight;
+        e.Color = p.Color == own ? Own(src) : p.Color == Scene.Fg ? new Color(7) : new Color((byte)(p.Color >> 16), (byte)(p.Color >> 8), (byte)p.Color);
+        return e;
     }
 
     /// <summary>Weltpunkt → Objektkoordinaten (Umkehrung der Drehung).</summary>

@@ -10,7 +10,7 @@ Android-App zum Öffnen und Messen von Plänen: **DWG**, **DXF** und **PDF**. Sc
 - **Punktfang** auf Ecken, Mitten, Zentren, Quadranten und Schnittpunkte, mit Lupe über dem Finger; auf Wunsch nur waagrecht/senkrecht
 - **Kalibrieren** an einer bekannten Strecke, falls der Massstab nicht stimmt
 - Ebenen ein- und ausblenden, heller oder dunkler Hintergrund, Messungen bleiben beim Plan gespeichert und lassen sich als Text teilen
-- Als DXF speichern
+- Als DXF speichern. Wände, Türen und Fenster aus AutoCAD Architecture werden dabei zu einfachen Linien und Texten.
 
 ## Grenzen
 
@@ -28,7 +28,7 @@ Keine Internet-Berechtigung und auch sonst keine einzige, die Android abfragt. B
 - C# mit .NET für Android, ab Android 8
 - `src/Core`: Lesen, Umwandeln, Zeichnen, Fang und Messen, ohne Android und einzeln testbar
 - `src/App`: Oberfläche
-- `third_party/ACadSharp`: [ACadSharp](https://github.com/DomCR/ACadSharp) (MIT) als Submodul; PDF über [PdfPig](https://github.com/UglyToad/PdfPig) (Apache 2.0)
+- `third_party/ACadSharp`: [ACadSharp](https://github.com/DomCR/ACadSharp) (MIT) als Submodul, mit zwei Korrekturen in `src/ACadSharp.Build/Korrektur`; PDF über [PdfPig](https://github.com/UglyToad/PdfPig) (Apache 2.0)
 - `tests/Check`: Selbsttest und Werkzeug, das Zeichnungen als SVG ausgibt
 - `tests/emulator`: bedient die App auf einem Emulator, Bilder im Zweig `pruefbilder`
 

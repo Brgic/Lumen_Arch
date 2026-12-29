@@ -252,6 +252,40 @@ static class SelfTest
         public void PopClip() { }
     }
 
+    static string Key(Scene s, Prim p) => $"{p.Kind} {p.Text} {string.Join(" ", p.Pts.Take(3))} {p.Pts.Length} {p.Closed} {s.Layers[p.Layer].Name} {p.Color:X} {p.Weight} {p.Dash?.Length}";
+
+    /// <summary>Wie viele Elemente aus a fehlen in b oder sehen dort anders aus?</summary>
+    static int Differs(Scene a, Scene b)
+    {
+        var n = b.Prims.GroupBy(p => Key(b, p)).ToDictionary(g => g.Key, g => g.Count()); int bad = 0;
+        foreach (var p in a.Prims) { string k = Key(a, p); if (n.TryGetValue(k, out int c) && c > 0) n[k] = c - 1; else bad++; }
+        return bad;
+    }
+
+    /// <summary>DWG laden, als DXF speichern, wieder laden: nichts fehlt, nichts ändert Farbe oder Lage.</summary>
+    static void Export(string dir)
+    {
+        foreach (var f in Directory.GetFiles(dir, "sample_AC*.dwg").Append(Path.Combine(dir, "aec_objects", "AecObjects.dwg")))
+        {
+            string n = Path.GetFileName(f), t = Tmp(n + ".export.dxf");
+            var c = CadFile.Read(f); var a = SceneBuilder.Build(c.Doc); int count = c.Doc.ModelSpace.Entities.Count;
+            c.ExportDxf(t); var d = CadFile.Read(t); var b = SceneBuilder.Build(d.Doc);
+            Ok(a.Prims.Count > 0 && a.Prims.Count == b.Prims.Count, $"{n} → DXF: {b.Prims.Count} statt {a.Prims.Count} Elemente");
+            Ok(Differs(a, b) == 0, $"{n} → DXF: {Differs(a, b)} Elemente anders");
+            Ok(c.Doc.ModelSpace.Entities.Count == count && SceneBuilder.Build(c.Doc).Prims.Count == a.Prims.Count, n + ": offene Zeichnung unverändert");
+            foreach (var l in c.Layouts) Ok(Differs(SceneBuilder.Build(c.Doc, l), SceneBuilder.Build(d.Doc, d.Layouts.First(x => x.Name == l.Name))) == 0, $"{n} → DXF: Layout {l.Name}");
+        }
+        // AutoCAD selbst schreibt „wie Ebene“ für den Text und „wie Block“ für die Linie
+        var m = CadFile.Read(Path.Combine(dir, "sample_AC1032_ascii.dxf")).Doc.ModelSpace.Entities.OfType<MultiLeader>().ToList();
+        Ok(m.Count == 15 && m.All(x => x.ContextData.TextColor.IsByLayer && x.LineColor.IsByBlock), "Farben der Multi-Führungslinien aus einer AutoCAD-DXF");
+        foreach (var col in new[] { Color.ByLayer, Color.ByBlock, new Color(1), new Color(200), new Color(10, 20, 30) })
+        {
+            var c = CadFile.Read(Path.Combine(dir, "sample_AC1032.dwg")); var x = c.Doc.ModelSpace.Entities.OfType<MultiLeader>().First(); x.ContextData.TextColor = col; x.LineColor = col;
+            string t = Tmp("farbe.dxf"); c.ExportDxf(t); var y = CadFile.Read(t).Doc.ModelSpace.Entities.OfType<MultiLeader>().First(z => z.Handle == x.Handle);
+            Ok(y.ContextData.TextColor.Equals(col) && y.LineColor.Equals(col), $"Farbe {col} bleibt: {y.ContextData.TextColor} / {y.LineColor}");
+        }
+    }
+
     static void Samples(string dir)
     {
         // R14 speichert die Lage der Ansichtsfenster anders als R2000; beide Dateien zeigen dieselben Planblätter
@@ -265,6 +299,8 @@ static class SelfTest
             Near(a.Clips[0].Scale, b.Clips[0].Scale, 1e-9, "R14 Massstab im Fenster " + l.Name);
             Ok(a.Prims.Zip(b.Prims).All(x => x.First.Pts[0].Dist(x.Second.Pts[0]) < 1e-6), "R14 Lage der Elemente " + l.Name);
         }
+        Export(dir);
+
         // Farbe aus einem Farbbuch (Orange) steht in der DWG neben der eigentlichen Farbe
         var buch = SceneBuilder.Build(CadFile.Read(Path.Combine(dir, "sample_AC1032.dwg")).Doc).Prims.First(p => p.Kind == PrimKind.Arc && p.Pts[0].Dist(new P2(30.204, -119.967)) < .01);
         Ok(buch.Color == unchecked((int)0xFFE29000), "Farbbuch-Farbe " + buch.Color.ToString("X"));

@@ -1,7 +1,7 @@
 """Bedient die App auf einem Emulator und macht von jedem Schritt ein Bild."""
 import os, re, subprocess, sys, time
 
-apk, pdf, dwg, scan, r14, out = sys.argv[1:7]
+apk, pdf, dwg, scan, r14, aec, out = sys.argv[1:8]
 os.makedirs(out, exist_ok=True)
 PKG = "ch.lumen.arch"
 step = 0
@@ -87,6 +87,7 @@ def main():
     adb("push", dwg, "/sdcard/Download/beispiel.dwg")
     adb("push", scan, "/sdcard/Download/scan.pdf")
     adb("push", r14, "/sdcard/Download/plan-r14.dwg")
+    adb("push", aec, "/sdcard/Download/architektur.dwg")
     size = adb("shell", "wm", "size").decode()
     w, h = map(int, re.findall(r"(\d+)x(\d+)", size)[-1])
     adb("shell", "am", "start", "-W", "-n", PKG + "/.HomeActivity")
@@ -154,6 +155,14 @@ def main():
     # R14: Planblatt mit Ansichtsfenster
     pick("plan-r14.dwg"); find("Distanz", 90); time.sleep(3); press("Modell"); press("^Layout1$"); find("^Layout1 · ", 30); time.sleep(3); shot("r14-layout")
     press("^Menü$"); press("Über diese Datei"); find("^16$", 5); back(); back()
+
+    # Wände, Türen und Fenster aus AutoCAD Architecture: als DXF speichern und die gespeicherte Datei wieder öffnen
+    pick("architektur.dwg"); find("Distanz", 90); time.sleep(3); shot("architektur-dwg")
+    press("^Menü$"); press("Als DXF speichern"); press("(?i)^save$|^Speichern$", 60); time.sleep(4); shot("dxf-gespeichert"); back()
+    names = adb("shell", "ls", "/sdcard/Download").decode(); print("Downloads:", names.split())
+    saved = next(n for n in names.split() if n.startswith("architektur") and n != "architektur.dwg")
+    pick(saved); find("Distanz", 90); time.sleep(3); shot("architektur-dxf")
+    press("^Menü$"); press("Über diese Datei"); find("^13$", 5); back(); back()
     find("Zuletzt geöffnet"); shot("startseite-voll"); alive()
     print("ALLES GUT")
 

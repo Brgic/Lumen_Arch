@@ -13,7 +13,17 @@
   </PropertyGroup>
   <Import Project="$(ACad)CSUtilities\CSMath\CSMath.projitems" Label="Shared" />
   <Import Project="$(ACad)CSUtilities\CSUtilities\CSUtilities.projitems" Label="Shared" />
+  <!-- Diese Originale werden durch korrigierte Fassungen ersetzt, siehe Korrektur/README.md -->
   <ItemGroup>
-    <Compile Include="$(ACad)ACadSharp\**\*.cs" Exclude="$(ACad)ACadSharp\obj\**;$(ACad)ACadSharp\bin\**" />
+    <Ersetzt Include="$(ACad)ACadSharp\IO\DXF\DxfStreamWriter\DxfStreamWriterBase.cs" Soll="aa9c951c31bea35184e8c05d5b4370f10ccb2246930bf5d5eb64dfbd9c697040" />
+    <Ersetzt Include="$(ACad)ACadSharp\DxfPropertyBase.cs" Soll="19cfe6bbda52c92a2ee16a15dc7fa61aca2f5646199f9ba9266052fb291e39a6" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="$(ACad)ACadSharp\**\*.cs" Exclude="$(ACad)ACadSharp\obj\**;$(ACad)ACadSharp\bin\**;@(Ersetzt)" />
+    <Compile Include="Korrektur\*.cs" />
+  </ItemGroup>
+  <Target Name="OriginalePruefen" BeforeTargets="CoreCompile" Condition="'$(CI)' == 'true'">
+    <GetFileHash Files="@(Ersetzt)" Algorithm="SHA256" HashEncoding="hex"><Output TaskParameter="Items" ItemName="Geprueft" /></GetFileHash>
+    <Error Condition="'%(Geprueft.FileHash)' != '%(Geprueft.Soll)'" Text="ACadSharp hat %(Geprueft.Identity) geändert: Korrektur abgleichen, siehe src/ACadSharp.Build/Korrektur/README.md" />
+  </Target>
 </Project>
