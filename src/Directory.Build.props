@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- Ohne NuGet-Zugang: PdfPig aus einem lokalen Quellordner (…/PdfPig/src) bauen -->
+    <PdfPigSource Condition="'$(PdfPigSource)' == ''">$(PDFPIG_SRC)</PdfPigSource>
+  </PropertyGroup>
+</Project>

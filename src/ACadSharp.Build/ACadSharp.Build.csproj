@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Baut die unveränderten Quellen aus third_party/ACadSharp nur für die eine Zielplattform, ohne NuGet-Paketierung -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>ACadSharp</AssemblyName>
+    <RootNamespace>ACadSharp</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <NoWarn>$(NoWarn);CS1591;CS1570;CS1572;CS1573;CS1574;CS0618;CS8632;CS0162;CS0168;CS0219;CS0649;CS0414;CS0169;CS0108;CS0114;CS0067</NoWarn>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <WarningLevel>0</WarningLevel>
+    <ACad>$(MSBuildThisFileDirectory)..\..\third_party\ACadSharp\src\</ACad>
+  </PropertyGroup>
+  <Import Project="$(ACad)CSUtilities\CSMath\CSMath.projitems" Label="Shared" />
+  <Import Project="$(ACad)CSUtilities\CSUtilities\CSUtilities.projitems" Label="Shared" />
+  <ItemGroup>
+    <Compile Include="$(ACad)ACadSharp\**\*.cs" Exclude="$(ACad)ACadSharp\obj\**;$(ACad)ACadSharp\bin\**" />
+  </ItemGroup>
+</Project>

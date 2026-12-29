@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Lumen.Arch</RootNamespace>
+    <AssemblyName>Lumen.Arch.Core</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ACadSharp.Build\ACadSharp.Build.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PdfPigSource)' == ''">
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PdfPigSource)' != ''">
+    <ProjectReference Include="$(PdfPigSource)\UglyToad.PdfPig\UglyToad.PdfPig.csproj" />
+  </ItemGroup>
+</Project>

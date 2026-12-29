@@ -1,0 +1,244 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using ACadSharp;
+using ACadSharp.Entities;
+using ACadSharp.IO;
+using ACadSharp.Tables;
+using CSMath;
+
+namespace Lumen.Arch.Tests;
+
+static class SelfTest
+{
+    static int bad, good;
+    static void Ok(bool c, string what) { if (c) good++; else { bad++; Console.WriteLine("FEHLER  " + what); } }
+    static void Near(double a, double b, double tol, string what) => Ok(Math.Abs(a - b) <= tol, $"{what}: {a.ToString("R", CultureInfo.InvariantCulture)} statt {b.ToString(CultureInfo.InvariantCulture)}");
+
+    public static int Run(string samples)
+    {
+        Geometry(); Texts(); Rulers(); Plan(); Blocks(); Layouts(); Pdf(); Render();
+        if (samples != null) Samples(samples);
+        Console.WriteLine($"{good} bestanden, {bad} Fehler");
+        return bad == 0 ? 0 : 1;
+    }
+
+    static string Tmp(string n) => Path.Combine(Path.GetTempPath(), "lumenarch-" + n);
+
+    static Scene Round(CadDocument d, string n, bool dwg = false, int layout = 0)
+    {
+        string f = Tmp(n);
+        if (dwg) { using var s = File.Create(f); DwgWriter.Write(s, d); } else CadFile.WriteDxf(d, f);
+        var c = CadFile.Read(f);
+        return SceneBuilder.Build(c.Doc, layout > 0 ? c.Layouts[layout - 1] : null);
+    }
+
+    static void Geometry()
+    {
+        var sq = new[] { new P2(2600000, 1200000), new P2(2600004, 1200000), new P2(2600004, 1200003), new P2(2600000, 1200003) };
+        Near(Geo.Area(sq), 12, 1e-9, "Fläche mit Landeskoordinaten");
+        Near(Geo.Length(sq, true), 14, 1e-9, "Umfang");
+        Geo.Bulge(new P2(0, 0), new P2(2, 0), 1, out var c, out var r, out _, out var w);
+        Near(c.X, 1, 1e-12, "Bulge Mitte"); Near(r, 1, 1e-12, "Bulge Radius"); Near(w, Math.PI, 1e-12, "Bulge Winkel");
+        var l = new List<P2>(); Geo.AddBulge(l, new P2(0, 0), new P2(2, 0), 1);
+        Ok(l.Min(p => p.Y) < -.99, "positive Ausbuchtung läuft gegen den Uhrzeigersinn (unten herum)");
+        Near(new Measurement { Kind = MeasureKind.Angle, Pts = { new P2(1, 0), new P2(0, 0), new P2(0, 5) } }.Angle, Math.PI / 2, 1e-12, "Winkel");
+        double x0 = -10, y0 = 5, x1 = 20, y1 = 5;
+        Ok(Geo.Clip(new Box { X0 = 0, Y0 = 0, X1 = 10, Y1 = 10 }, ref x0, ref y0, ref x1, ref y1, out _, out _) && x0 == 0 && x1 == 10, "Zuschneiden");
+    }
+
+    static void Texts()
+    {
+        Ok(CadText.Plain("%%c50 %%p0.5 45%%d") == "Ø50 ±0.5 45°", "%%-Codes");
+        Ok(CadText.Plain(@"\U+0160umi\U+0107") == "Šumić", "Unicode-Codes");
+        var r = CadText.Rows(@"{\fArial|b1;\H2x;Titel}\PZeile \C1;rot\P\pxqc;mitte", 100, 0, 1);
+        Ok(r.Count == 3 && r[0].Runs[0].Text == "Titel" && r[0].H == 200 && r[1].Runs[1].Aci == 1 && r[2].Align == 1, "MTEXT-Formate");
+        Ok(CadText.Rows("ein langer Text der umbricht", 10, 80, 1).Count > 1, "Umbruch");
+        Ok(string.Concat(CadText.Rows(@"A%%dB", 1, 0, 1)[0].Runs.Select(x => x.Text)) == "A°B", "%% in MTEXT");
+    }
+
+    static void Rulers()
+    {
+        var r = new Ruler { MmPerUnit = 1 };
+        Ok(r.Len(12345.6) == "12.346 m" && r.Len(999.94) == "999.9 mm", "Längen: " + r.Len(12345.6) + " " + r.Len(999.94));
+        r.MmPerUnit = 1000; Ok(r.Len(2.5) == "2.500 m" && r.Area(12.345) == "12.345 m²", "Meterzeichnung " + r.Area(12.345));
+        r.Factor = 2; Ok(r.Len(1) == "2.000 m" && r.Area(1) == "4.00 m²", "Kalibrierfaktor quadratisch bei Flächen");
+        Ok(Ruler.TryParse("2,5 m", Unit.Mm, out double v) && v == 2500 && Ruler.TryParse("350cm", Unit.Mm, out v) && v == 3500 && Ruler.TryParse("90", Unit.Cm, out v) && v == 900 && !Ruler.TryParse("abc", Unit.M, out _) && !Ruler.TryParse("0", Unit.M, out _), "Eingabe");
+        var m = new Measurement { Kind = MeasureKind.Area, Scale = .02, Pts = { new P2(1.1, 2.2), new P2(3, 4), new P2(5.5, 0) } };
+        var n = Measurement.Load(m.Save()); Ok(n != null && n.AreaRaw == m.AreaRaw && n.Kind == m.Kind, "Messung speichern und laden");
+        Ok(Measurement.Load("Unsinn;x") == null, "kaputte Messung wird verworfen");
+    }
+
+    static void Plan()
+    {
+        foreach (bool dwg in new[] { false, true })
+        {
+            var s = Round(Demo.Create(), dwg ? "plan.dwg" : "plan.dxf", dwg); string t = dwg ? " (DWG)" : " (DXF)";
+            Near(s.MmPerUnit, 1, 0, "Einheit mm" + t);
+            // Raumbreite Zimmer: 300 → 5000
+            var a = Snapper.Find(s, new P2(330, 340), 120); var b = Snapper.Find(s, new P2(4960, 330), 120);
+            Ok(a.Type is SnapType.End or SnapType.Cross && b.Type is SnapType.End or SnapType.Cross, "Ecken gefangen" + t + $" {a.Type} {b.Type}");
+            Near(a.P.Dist(b.P), 4700, 1e-6, "Raumbreite" + t);
+            var m = Snapper.Find(s, new P2(2630, 2020), 60); Ok(m.Type == SnapType.Center, "Kreiszentrum" + t); Near(m.P.X, 2600, 1e-6, "Zentrum X" + t);
+            var tisch = Snapper.Pick(s, new P2(2600, 2610), 60); Ok(tisch?.Kind == PrimKind.Arc, "Tisch antippen" + t);
+            if (tisch != null) Near(tisch.Pts[1].Len, 600, 1e-6, "Tischradius" + t);
+            var tuer = s.Prims.Where(p => p.Kind == PrimKind.Arc && !p.FullArc).ToList();
+            Ok(tuer.Count == 3 && tuer.All(p => s.Layers[p.Layer].Name == "Türen"), "Türbögen erben die Ebene des Blocks" + t);
+            Near(tuer.Max(p => p.Pts[1].Len), 1000, 1e-3, "skalierte Tür" + t);
+            Ok(s.Prims.Any(p => p.Kind == PrimKind.Text && p.Text == "10000"), "Masszahl" + t);
+            Ok(s.Prims.Any(p => p.Kind == PrimKind.Text && p.Text == "Küche / Wohnen"), "Umlaute" + t);
+            int tile = s.Prims.Count(p => s.Layers[p.Layer].Name == "Platten"); Ok(tile is >= 23 and <= 26, "Plattenraster " + tile + t);
+            Ok(s.Prims.Any(p => p.Dash != null && s.Layers[p.Layer].Name == "Achsen"), "Strichpunktlinie" + t);
+        }
+    }
+
+    static void Blocks()
+    {
+        var d = new CadDocument(ACadVersion.AC1027);
+        var b = new BlockRecord("B"); d.BlockRecords.Add(b); b.BlockEntity.BasePoint = new XYZ(10, 0, 0);
+        b.Entities.Add(new Line(new XYZ(10, 0, 0), new XYZ(20, 0, 0)));
+        var outer = new BlockRecord("A"); d.BlockRecords.Add(outer); outer.Entities.Add(new Insert(b) { InsertPoint = new XYZ(1, 0, 0), Rotation = Math.PI / 2 });
+        d.ModelSpace.Entities.Add(new Insert(b) { InsertPoint = new XYZ(100, 50, 0), XScale = 3, YScale = 3, ZScale = 3 });
+        d.ModelSpace.Entities.Add(new Insert(outer) { InsertPoint = new XYZ(0, 0, 0), XScale = 2, YScale = 2, ZScale = 2 });
+        d.ModelSpace.Entities.Add(new Insert(b) { InsertPoint = new XYZ(5, 5, 0), Normal = new XYZ(0, 0, -1) });
+        d.ModelSpace.Entities.Add(new Insert(b) { InsertPoint = new XYZ(0, 200, 0), ColumnCount = 3, ColumnSpacing = 40, RowCount = 2, RowSpacing = 10 });
+        var s = Round(d, "block.dxf");
+        Ok(s.Prims.Count == 9, "Anzahl Blockobjekte " + s.Prims.Count);
+        var p = s.Prims[0].Pts; Near(p[0].X, 100, 1e-9, "Basispunkt mit Skalierung"); Near(p[1].X, 130, 1e-9, "skaliertes Ende");
+        p = s.Prims[1].Pts; Near(p[0].X, 2, 1e-9, "verschachtelt X"); Near(p[1].Y, 20, 1e-9, "verschachtelt Y");
+        p = s.Prims[2].Pts; Near(p[0].X, -5, 1e-9, "gespiegelt Start"); Near(p[1].X, -15, 1e-9, "gespiegelt Ende");
+        p = s.Prims[8].Pts; Near(p[0].X, 80, 1e-9, "Mehrfacheinfügung X"); Near(p[0].Y, 210, 1e-9, "Mehrfacheinfügung Y");
+    }
+
+    static void Layouts()
+    {
+        var d = new CadDocument(ACadVersion.AC1027);
+        d.ModelSpace.Entities.Add(new Line(new XYZ(1000, 1000, 0), new XYZ(6000, 1000, 0)));
+        d.ModelSpace.Entities.Add(new Line(new XYZ(90000, 1000, 0), new XYZ(95000, 1000, 0)));
+        var ps = d.PaperSpace.Entities;
+        ps.Add(new Viewport { Center = new XYZ(100, 100, 0), Width = 160, Height = 100, ViewHeight = 5000, ViewCenter = new XY(3500, 1000) }); // 1:50
+        ps.Add(new Line(new XYZ(0, 0, 0), new XYZ(297, 0, 0)));
+        var s = Round(d, "layout.dxf", false, 1);
+        Ok(s.Paper && s.Clips.Count == 1, "Ansichtsfenster " + s.Clips.Count);
+        var l = s.Prims.Where(p => p.Clip >= 0).ToList(); Ok(l.Count == 1, "nur Sichtbares im Fenster " + l.Count);
+        if (l.Count == 1 && s.Clips.Count == 1)
+        {
+            Near(l[0].Pts[0].X, 50, 1e-9, "Papierlage"); Near(l[0].Pts[1].X, 150, 1e-9, "Papierlage Ende");
+            Near(l[0].Pts[0].Dist(l[0].Pts[1]) / s.ScaleAt(l[0].Pts), 5000, 1e-6, "wahre Länge im Ansichtsfenster");
+            Near(new Ruler { MmPerUnit = s.MmPerUnit }.Mm(4 / s.ScaleAt(new[] { new P2(1, 1), new P2(5, 1) })), 4, 1e-9, "ausserhalb gilt Papier");
+        }
+    }
+
+    /// <summary>Kleines PDF von Hand: A4 quer, Plan 1:50, CAD-Ebenen, Bögen als Bézierkurven, gedrehter Text.</summary>
+    static byte[] MakePdf(int rotate)
+    {
+        string F(double mm) => (mm * 72 / 25.4).ToString("0.######", CultureInfo.InvariantCulture);
+        var c = new StringBuilder();
+        c.Append("/OC /MC0 BDC 1.417 w 0 0 0 RG ");
+        c.Append($"{F(20)} {F(50)} m {F(220)} {F(50)} l S ");                                        // 200 mm = 10 m
+        c.Append($"{F(20)} {F(60)} {F(94)} {F(80)} re S EMC ");                                      // 4700 × 4000
+        double k = .5522847498; double x = 150, y = 100, r = 12;
+        c.Append($"1 0 0 RG 0.5 w {F(x + r)} {F(y)} m {F(x + r)} {F(y + k * r)} {F(x + k * r)} {F(y + r)} {F(x)} {F(y + r)} c {F(x - k * r)} {F(y + r)} {F(x - r)} {F(y + k * r)} {F(x - r)} {F(y)} c ");
+        c.Append($"{F(x - r)} {F(y - k * r)} {F(x - k * r)} {F(y - r)} {F(x)} {F(y - r)} c {F(x + k * r)} {F(y - r)} {F(x + r)} {F(y - k * r)} {F(x + r)} {F(y)} c h S ");
+        double q = 18; // Türbogen 900 mm
+        c.Append($"{F(200 + q)} {F(100)} m {F(200 + q)} {F(100 + k * q)} {F(200 + k * q)} {F(100 + q)} {F(200)} {F(100 + q)} c S ");
+        c.Append($"[8 4] 0 d {F(20)} {F(150)} m {F(120)} {F(150)} l S [] 0 d ");
+        c.Append($"0.5 g {F(20)} {F(160)} {F(10)} {F(5)} re f 1 g {F(40)} {F(160)} {F(10)} {F(5)} re f 0 g ");
+        c.Append($"BT /F1 12 Tf {F(30)} {F(20)} Td (Grundriss EG, Massstab 1:50) Tj ET BT /F1 10 Tf 0 1 -1 0 {F(15)} {F(60)} Tm (4000) Tj ET ");
+        string body = c.ToString();
+        var o = new List<string>
+        {
+            "<</Type/Catalog/Pages 2 0 R/OCProperties<</OCGs[6 0 R]/D<</Order[6 0 R]>>>>>>",
+            "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+            $"<</Type/Page/Parent 2 0 R/Rotate {rotate}/MediaBox[0 0 {F(297)} {F(210)}]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>/Properties<</MC0 6 0 R>>>>>>",
+            $"<</Length {body.Length}>>\nstream\n{body}\nendstream",
+            "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+            "<</Type/OCG/Name(A-WAND)>>"
+        };
+        var b = new StringBuilder("%PDF-1.6\n"); var at = new List<int>();
+        for (int i = 0; i < o.Count; i++) { at.Add(b.Length); b.Append($"{i + 1} 0 obj\n{o[i]}\nendobj\n"); }
+        int xr = b.Length; b.Append($"xref\n0 {o.Count + 1}\n0000000000 65535 f \n"); foreach (int a in at) b.Append($"{a:0000000000} 00000 n \n");
+        b.Append($"trailer\n<</Size {o.Count + 1}/Root 1 0 R>>\nstartxref\n{xr}\n%%EOF");
+        return Encoding.Latin1.GetBytes(b.ToString());
+    }
+
+    static void Pdf()
+    {
+        foreach (int rot in new[] { 0, 90 })
+        {
+            string f = Tmp($"plan{rot}.pdf"), t = $" (PDF, {rot}° gedreht)"; File.WriteAllBytes(f, MakePdf(rot));
+            Ok(CadFile.Detect(File.ReadAllBytes(f)) == FileKind.Pdf, "PDF erkannt");
+            var i = PdfImport.Inspect(f, 1);
+            Ok(i.Sheet == (rot == 0 ? "A4 quer" : "A4 hoch"), "Blattgrösse " + i.Sheet + t); Ok(i.Scales.FirstOrDefault() == 50, "Massstab erkannt" + t); Ok(!i.Scan, "kein Scan" + t);
+            var s = Round(PdfImport.Convert(f, 1, 50), $"pdf{rot}.dxf");
+            Near(s.MmPerUnit, 1, 0, "Einheit" + t);
+            var ln = s.Prims.Where(p => p.Kind == PrimKind.Line && p.Pts.Length == 2).ToList();
+            Near(ln.Max(p => p.Pts[0].Dist(p.Pts[1])), 10000, .5, "10 m im Plan" + t);
+            Ok(ln.Any(p => s.Layers[p.Layer].Name == "A-WAND"), "CAD-Ebene aus dem PDF" + t);
+            Ok(ln.Any(p => p.Dash != null), "gestrichelt" + t);
+            var room = s.Prims.FirstOrDefault(p => p.Kind == PrimKind.Line && p.Closed && p.Pts.Length == 4);
+            Ok(room != null, "Rechteck" + t); if (room != null) Near(Geo.Area(room.Pts) / 1e6, 18.8, .005, "Raumfläche m²" + t);
+            var k = s.Prims.FirstOrDefault(p => p.Kind == PrimKind.Arc && p.FullArc); Ok(k != null, "Kreis erkannt" + t); if (k != null) Near(k.Pts[1].Len, 600, .5, "Kreisradius" + t);
+            var a = s.Prims.FirstOrDefault(p => p.Kind == PrimKind.Arc && !p.FullArc); Ok(a != null, "Bogen erkannt" + t);
+            if (a != null) { Near(a.Pts[1].Len, 900, .8, "Bogenradius" + t); Near(a.Sweep, Math.PI / 2, .002, "Bogenwinkel" + t); }
+            Ok(s.Prims.Count(p => p.Kind == PrimKind.Fill) == 1, "graue Fläche ja, weisse nein" + t);
+            Ok(s.Prims.Any(p => p.Text == "Grundriss EG, Massstab 1:50"), "Textzeile zusammengefügt" + t);
+            var v = s.Prims.FirstOrDefault(p => p.Text == "4000"); Ok(v != null, "gedrehter Text" + t);
+            if (v != null) Near(Math.Abs(rot == 0 ? v.Pts[1].X : v.Pts[1].Y) / v.Pts[1].Len, 0, 1e-3, "Textrichtung" + t);
+        }
+        PdfImport.TextLine L(string x) => new() { Text = x, Size = 10 };
+        Ok(PdfImport.FindScales(new[] { L("MJERILO 1:100"), L("1:50"), L("Neigung 1:12"), L("Zeit 11:20") }).SequenceEqual(new double[] { 100, 50 }), "Massstab-Auswahl: " + string.Join(",", PdfImport.FindScales(new[] { L("MJERILO 1:100"), L("1:50"), L("Neigung 1:12"), L("Zeit 11:20") })));
+        Ok(PdfImport.FindScales(new[] { L("M 1:1’000"), L("M=1/25") }).Count == 2, "Schreibweisen");
+    }
+
+    static void Render()
+    {
+        var s = SceneBuilder.Build(Demo.Create());
+        foreach (double z in new[] { 1, 40, 1e5, 1e9 })
+        {
+            var v = View.Fit(s.Extents, 1080, 2000, 40); v.K *= z; v.X = 300; v.Y = 300;
+            var p = new Probe(); new Renderer().Draw(s, v, p, new RenderStyle { Dp = 3 });
+            Ok(p.Max < 1e5, "Koordinaten bleiben klein bei Zoom " + z + ": " + p.Max);
+        }
+        Ok(!new Renderer().Draw(Big(), View.Fit(new Box { X1 = 100, Y1 = 100 }, 100, 100, 0), new Probe(), new RenderStyle(), () => true), "Abbruch");
+    }
+
+    static Scene Big()
+    {
+        var s = new Scene(); s.Layers.Add(new LayerInfo { Name = "0" });
+        for (int i = 0; i < 3000; i++) s.Add(new Prim { Kind = PrimKind.Line, Pts = new[] { new P2(0, 0), new P2(100, i % 100) }, Color = Scene.Fg });
+        return s;
+    }
+
+    sealed class Probe : IPainter
+    {
+        public double Max;
+        void M(double v) => Max = Math.Max(Max, Math.Abs(v));
+        public void Segments(float[] xy, int n, int c, float w) { for (int i = 0; i < n; i++) M(xy[i]); }
+        public void Fill(List<List<P2>> cs, int c) { foreach (var l in cs) foreach (var p in l) { M(p.X); M(p.Y); } }
+        public void Text(string s, P2 at, P2 u, P2 v, float ha, VAlign va, int c) { }
+        public void PushClip(float a, float b, float c, float d) { }
+        public void PopClip() { }
+    }
+
+    static void Samples(string dir)
+    {
+        foreach (var f in Directory.GetFiles(dir, "sample_AC*.*"))
+            try
+            {
+                var c = CadFile.Read(f); var s = SceneBuilder.Build(c.Doc);
+                Ok(s.Prims.Count > 1000, Path.GetFileName(f) + ": nur " + s.Prims.Count + " Elemente");
+                foreach (var l in c.Layouts) SceneBuilder.Build(c.Doc, l);
+                if (f.EndsWith(".dwg")) // „Als DXF speichern“ darf nichts verlieren
+                {
+                    string t = Tmp(Path.GetFileName(f) + ".dxf"); c.ExportDxf(t);
+                    var r = SceneBuilder.Build(CadFile.Read(t).Doc);
+                    Ok(r.Prims.Count > s.Prims.Count * .97, $"{Path.GetFileName(f)} → DXF: {r.Prims.Count} von {s.Prims.Count}");
+                }
+            }
+            catch (Exception e) { Ok(false, Path.GetFileName(f) + ": " + e.Message); }
+    }
+}

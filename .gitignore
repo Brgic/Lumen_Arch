@@ -1,0 +1,7 @@
+bin/
+obj/
+out/
+*.apk
+*.keystore
+*.p12
+.vs/
