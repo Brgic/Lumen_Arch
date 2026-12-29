@@ -1,41 +1,87 @@
-# Lumen Arch
+<p align="center"><img src="docs/bilder/banner.png" alt="Lumen Arch: Pläne öffnen und messen, DWG, DXF und PDF"></p>
 
-Android-App zum Öffnen und Messen von Plänen: **DWG**, **DXF** und **PDF**. Schwester von Lumen Launcher, Lumen TV, Lumen Drive und Lumen Keys.
+<p align="center">
+  <a href="https://github.com/Brgic/Lumen_Arch/releases/latest"><img alt="Neuste Version" src="https://img.shields.io/github/v/release/Brgic/Lumen_Arch?label=Version&color=4CC3E0"></a>
+  <a href="https://github.com/Brgic/Lumen_Arch/actions/workflows/check.yml"><img alt="Prüfung" src="https://github.com/Brgic/Lumen_Arch/actions/workflows/check.yml/badge.svg?branch=main"></a>
+  <img alt="Ab Android 8" src="https://img.shields.io/badge/Android-ab%208-4CC3E0">
+  <img alt="Keine Internet-Berechtigung" src="https://img.shields.io/badge/Internet-keine%20Berechtigung-4CC3E0">
+</p>
 
-## Was sie kann
+Lumen Arch öffnet Baupläne auf dem Handy und misst darin: ohne Konto, ohne Cloud, ohne Internet. Ein PDF wird in eine echte DXF-Zeichnung umgewandelt und gleich geöffnet.
 
-- **DWG und DXF lesen**, von R10/R12 bis AutoCAD 2018 und neuer, samt Blöcken, Bemassungen, Schraffuren, Texten, Tabellen, Führungslinien und Layouts mit Ansichtsfenstern
-- **PDF in DXF umwandeln** und sofort öffnen: Linien, Kreise und Bögen werden zu echten CAD-Objekten, Texte bleiben Texte (sagt das PDF bei einem Buchstaben nicht, welches Zeichen er ist, kommt das Wort als Umriss), CAD-Ebenen im PDF werden übernommen. Der Massstab wird im Plan gesucht („M 1:50“) und vorgeschlagen.
-- **Messen**: Distanz, Kette, Fläche mit Umfang, Winkel; Objekt antippen zeigt Länge, Radius, Fläche und Ebene
-- **Punktfang** auf Ecken, Mitten, Zentren, Quadranten und Schnittpunkte, mit Lupe über dem Finger; auf Wunsch nur waagrecht/senkrecht
+<p align="center"><b><a href="https://github.com/Brgic/Lumen_Arch/releases/latest/download/LumenArch.apk">APK herunterladen</a></b></p>
+
+## Messen
+
+| Distanz | Fläche | Lupe und Punktfang | Objekt antippen |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/bilder/distanz.png" width="200" alt="Raumbreite 4.700 m gemessen"> | <img src="docs/bilder/flaeche.png" width="200" alt="Raumfläche 30.08 m² mit Umfang"> | <img src="docs/bilder/lupe.png" width="200" alt="Lupe zeigt den gefangenen Endpunkt"> | <img src="docs/bilder/objekt.png" width="200" alt="Kreis mit Radius, Umfang und Fläche"> |
+
+- **Distanz, Kette, Fläche** mit Umfang und **Winkel**
+- **Punktfang** auf Ecken, Mitten, Zentren, Quadranten und Schnittpunkte. Finger auflegen, mit der Lupe zielen, loslassen. Auf Wunsch nur waagrecht oder senkrecht.
+- **Objekt antippen** zeigt Länge, Radius, Fläche und Ebene
 - **Kalibrieren** an einer bekannten Strecke, falls der Massstab nicht stimmt
-- Ebenen ein- und ausblenden, heller oder dunkler Hintergrund, Messungen bleiben beim Plan gespeichert und lassen sich als Text teilen
-- Als DXF speichern. Wände, Türen und Fenster aus AutoCAD Architecture werden dabei zu einfachen Linien und Texten.
+- Messungen bleiben beim Plan gespeichert und lassen sich als Text teilen
 
-## Grenzen
+## Pläne öffnen
 
-- Gescannte PDFs enthalten keine Linien. Sie werden als Bild hinterlegt: messen geht, Punkte fangen nicht.
-- 3D-Körper (ACIS), eingebettete Bilder und externe Referenzen zeichnet die App nicht. Was fehlt, steht unter „Über diese Datei“.
-- Schriften werden durch Roboto Flex ersetzt.
-- Fehlt in der Datei die Einheit, wird sie aus der Plangrösse geschätzt und orange angezeigt.
+| PDF umwandeln | Ebenen | Heller Hintergrund | Zuletzt geöffnet |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/bilder/pdf.png" width="200" alt="PDF in DXF umwandeln, Massstab 1:50 erkannt"> | <img src="docs/bilder/ebenen.png" width="200" alt="Ebenen ein- und ausblenden"> | <img src="docs/bilder/hell.png" width="200" alt="Plan auf hellem Hintergrund"> | <img src="docs/bilder/start.png" width="200" alt="Startseite mit zuletzt geöffneten Plänen"> |
+
+- **DWG und DXF** von R10 bis AutoCAD 2018 und neuer: Blöcke, Bemassungen, Schraffuren, Texte, Tabellen, Führungslinien und Layouts mit Ansichtsfenstern
+- **PDF in DXF:** Kreise und Bögen werden zu echten CAD-Objekten, Texte bleiben Texte, CAD-Ebenen werden übernommen. Steht im Plan „M 1:50“, schlägt die App diesen Massstab vor.
+- **Als DXF speichern**, auch aus DWG und PDF
+
+## Installieren
+
+1. [LumenArch.apk](https://github.com/Brgic/Lumen_Arch/releases/latest/download/LumenArch.apk) auf dem Handy herunterladen und öffnen.
+2. Fragt Android nach, dem Browser oder Dateimanager das Installieren erlauben.
+3. In der App auf **Plan öffnen** tippen, oder mit dem **Beispielplan** ausprobieren.
+
+Neue Versionen lassen sich einfach darüber installieren, Pläne und Messungen bleiben erhalten. Voraussetzung: Android 8 oder neuer, 64-Bit-Prozessor (arm64).
 
 ## Privatsphäre
 
-Keine Internet-Berechtigung und auch sonst keine einzige, die Android abfragt. Bei jedem Push wird geprüft, dass das so bleibt. Geöffnete Pläne liegen als Kopie im privaten Speicher der App; es bleiben die letzten 30.
+Die App verlangt keine Berechtigung, die Android abfragt, und hat keinen Internetzugriff. Das wird bei jedem Push automatisch geprüft. Geöffnete Pläne liegen als Kopie im privaten Speicher der App; es bleiben die letzten 30.
 
-## Technik
+## Grenzen
 
-- C# mit .NET für Android, ab Android 8
-- `src/Core`: Lesen, Umwandeln, Zeichnen, Fang und Messen, ohne Android und einzeln testbar
-- `src/App`: Oberfläche
-- `third_party/ACadSharp`: [ACadSharp](https://github.com/DomCR/ACadSharp) (MIT) als Submodul, mit zwei Korrekturen in `src/ACadSharp.Build/Korrektur`; PDF über [PdfPig](https://github.com/UglyToad/PdfPig) (Apache 2.0)
-- `tests/Check`: Selbsttest und Werkzeug, das Zeichnungen als SVG ausgibt
-- `tests/emulator`: bedient die App auf einem Emulator, Bilder im Zweig `pruefbilder`
+- **Gescannte PDFs** enthalten keine Linien. Sie werden als Bild hinterlegt: Messen geht, Punkte fangen nicht.
+- **3D-Körper**, eingebettete Bilder und externe Referenzen zeichnet die App nicht. Was fehlt, steht unter „Über diese Datei“.
+- **Fehlt die Einheit** in der Datei, wird sie aus der Plangrösse geschätzt und orange angezeigt. Dann zuerst ein bekanntes Mass prüfen.
+- **Schriften** werden durch Roboto Flex ersetzt.
+- **PDF-Buchstaben ohne Zeichenangabe:** Das betroffene Wort kommt als Umriss statt als Text.
+- **Wände, Türen und Fenster aus AutoCAD Architecture** werden beim Speichern als DXF zu einfachen Linien und Texten.
 
-```
+<details>
+<summary><b>Für Entwickler</b></summary>
+
+C# mit .NET für Android. Der Rechenkern kommt ohne Android aus und ist einzeln testbar.
+
+| Ordner | Inhalt |
+|---|---|
+| `src/Core` | Lesen, Umwandeln, Zeichnen, Fang und Messen |
+| `src/App` | Oberfläche |
+| `src/ACadSharp.Build` | baut ACadSharp, mit zwei [Korrekturen](src/ACadSharp.Build/Korrektur) |
+| `third_party/ACadSharp` | ACadSharp als Submodul |
+| `tests/Check` | Selbsttest und Werkzeug, das Zeichnungen als SVG ausgibt |
+| `tests/emulator` | bedient die App auf einem Emulator, Bilder im Zweig [`pruefbilder`](https://github.com/Brgic/Lumen_Arch/tree/pruefbilder) |
+
+```sh
 git clone --recursive https://github.com/Brgic/Lumen_Arch
+cd Lumen_Arch
 dotnet run --project tests/Check -c Release -- third_party/ACadSharp/samples
-dotnet build src/App -c Release      # braucht: dotnet workload install android
+dotnet workload install android
+dotnet build src/App -c Release
 ```
 
-Schrift: Roboto Flex (SIL Open Font License, siehe `src/App/Assets`).
+Ein Release entsteht unter Actions mit „APK bauen“.
+
+</details>
+
+## Verwendet
+
+[ACadSharp](https://github.com/DomCR/ACadSharp) (MIT) · [PdfPig](https://github.com/UglyToad/PdfPig) (Apache 2.0) · Roboto Flex ([SIL Open Font License](src/App/Assets/RobotoFlex-OFL.txt))
+
+Für Windows gibt es [Lumen Arch für Windows](https://github.com/Brgic/Lumen_Arch_Windows).
