@@ -1,7 +1,7 @@
 """Bedient die App auf einem Emulator und macht von jedem Schritt ein Bild."""
 import os, re, subprocess, sys, time
 
-apk, pdf, dwg, scan, r14, aec, out = sys.argv[1:8]
+apk, pdf, dwg, scan, r14, aec, letters, out = sys.argv[1:9]
 os.makedirs(out, exist_ok=True)
 PKG = "ch.lumen.arch"
 step = 0
@@ -88,6 +88,7 @@ def main():
     adb("push", scan, "/sdcard/Download/scan.pdf")
     adb("push", r14, "/sdcard/Download/plan-r14.dwg")
     adb("push", aec, "/sdcard/Download/architektur.dwg")
+    adb("push", letters, "/sdcard/Download/buchstaben.pdf")
     size = adb("shell", "wm", "size").decode()
     w, h = map(int, re.findall(r"(\d+)x(\d+)", size)[-1])
     adb("shell", "am", "start", "-W", "-n", PKG + "/.HomeActivity")
@@ -143,6 +144,10 @@ def main():
     pick("testplan.pdf"); find("PDF in DXF umwandeln", 60); time.sleep(1); shot("pdf-optionen")
     find("Im Plan steht 1:50"); press("Umwandeln und öffnen"); find("Distanz", 90); time.sleep(3); shot("pdf-als-dxf")
     press("^Ebenen$"); find("A-WAND"); shot("pdf-ebenen"); back(); back()
+
+    # PDF, in dem bei manchen Buchstaben die Zeichenangabe fehlt: 22 Umrisse, 2 Texte, 1 Linie
+    pick("buchstaben.pdf"); find("Im Plan steht 1:100", 60); press("Umwandeln und öffnen"); find("Distanz", 90); time.sleep(3); shot("buchstaben")
+    press("^Menü$"); press("Über diese Datei"); find("^25$", 5); back(); back()
 
     # Gescanntes PDF ohne Linien: wird als Bild hinterlegt
     pick("scan.pdf"); find("ist ein Scan", 60); time.sleep(1); shot("scan-optionen"); press("Umwandeln und öffnen"); find("Distanz", 90); time.sleep(3); shot("scan"); back()

@@ -5,7 +5,7 @@ Android-App zum Öffnen und Messen von Plänen: **DWG**, **DXF** und **PDF**. Sc
 ## Was sie kann
 
 - **DWG und DXF lesen**, von R10/R12 bis AutoCAD 2018 und neuer, samt Blöcken, Bemassungen, Schraffuren, Texten, Tabellen, Führungslinien und Layouts mit Ansichtsfenstern
-- **PDF in DXF umwandeln** und sofort öffnen: Linien, Kreise und Bögen werden zu echten CAD-Objekten, Texte bleiben Texte, CAD-Ebenen im PDF werden übernommen. Der Massstab wird im Plan gesucht („M 1:50“) und vorgeschlagen.
+- **PDF in DXF umwandeln** und sofort öffnen: Linien, Kreise und Bögen werden zu echten CAD-Objekten, Texte bleiben Texte (sagt das PDF bei einem Buchstaben nicht, welches Zeichen er ist, kommt das Wort als Umriss), CAD-Ebenen im PDF werden übernommen. Der Massstab wird im Plan gesucht („M 1:50“) und vorgeschlagen.
 - **Messen**: Distanz, Kette, Fläche mit Umfang, Winkel; Objekt antippen zeigt Länge, Radius, Fläche und Ebene
 - **Punktfang** auf Ecken, Mitten, Zentren, Quadranten und Schnittpunkte, mit Lupe über dem Finger; auf Wunsch nur waagrecht/senkrecht
 - **Kalibrieren** an einer bekannten Strecke, falls der Massstab nicht stimmt

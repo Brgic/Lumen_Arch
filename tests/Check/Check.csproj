@@ -7,4 +7,5 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="..\..\src\Core\Lumen.Arch.Core.csproj" /></ItemGroup>
+  <ItemGroup><None Include="buchstaben.pdf" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
 </Project>

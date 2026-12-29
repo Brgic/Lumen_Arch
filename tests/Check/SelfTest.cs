@@ -189,6 +189,7 @@ static class SelfTest
             var v = s.Prims.FirstOrDefault(p => p.Text == "4000"); Ok(v != null, "gedrehter Text" + t);
             if (v != null) Near(Math.Abs(rot == 0 ? v.Pts[1].X : v.Pts[1].Y) / v.Pts[1].Len, 0, 1e-3, "Textrichtung" + t);
         }
+        Unnamed();
         PdfImport.TextLine L(string x) => new() { Text = x, Size = 10 };
         Ok(PdfImport.FindScales(new[] { L("MJERILO 1:100"), L("1:50"), L("Neigung 1:12"), L("Zeit 11:20") }).SequenceEqual(new double[] { 100, 50 }), "Massstab-Auswahl: " + string.Join(",", PdfImport.FindScales(new[] { L("MJERILO 1:100"), L("1:50"), L("Neigung 1:12"), L("Zeit 11:20") })));
         foreach (var (text, want) in new (string, double[])[]
@@ -199,6 +200,47 @@ static class SelfTest
         })
             Ok(PdfImport.FindScales(new[] { L(text) }).SequenceEqual(want), $"Massstab „{text}“: {string.Join(",", PdfImport.FindScales(new[] { L(text) }))} statt {string.Join(",", want)}");
         Ok(PdfImport.FindScales(new[] { L("M 1:1’000"), L("M=1/25") }).Count == 2, "Schreibweisen");
+    }
+
+    /// <summary>
+    /// Im PDF fehlt bei R V K H D N P C die Angabe, welches Zeichen es ist. Früher wurde aus BORAVAK still „BO A A“.
+    /// Datei aus Lumen_Arch_Windows (crates/core/tests).
+    /// </summary>
+    static void Unnamed()
+    {
+        string f = Path.Combine(AppContext.BaseDirectory, "buchstaben.pdf");
+        var s = Round(PdfImport.Convert(f, 1, 100), "buchstaben.dxf");
+        string Texts(Scene x) => string.Join("|", x.Prims.Where(p => p.Kind == PrimKind.Text).Select(p => p.Text).OrderBy(t => t, StringComparer.Ordinal));
+        List<Prim> Shapes(Scene x) => x.Prims.Where(p => p.Kind == PrimKind.Fill).ToList();
+        Ok(Texts(s) == "M 1:100|SOBA", "vollständig lesbare Wörter bleiben Text: " + Texts(s));
+        var u = Shapes(s);
+        Ok(u.Count == "BORAVAKHODNIKKUPAONICA".Length, "jeder andere Buchstabe ist als Umriss da: " + u.Count);
+        Ok(u.All(p => s.Layers[p.Layer].Name == "PDF Text"), "Umrisse liegen auf der Ebene PDF Text");
+        if (u.Count == 22)
+        {
+            double k = 25.4 / 72 * 100; // B: Lage und Grösse in der Schrift gemessen, 24 pt ab (60, 700)
+            Ok(u[0].Box.X0 > 60 * k && u[0].Box.X1 < 76.1 * k, "erstes B steht an seinem Platz"); Near(u[0].Box.Y0, 700 * k, .3 * k, "Grundlinie"); Near(u[0].Box.H, 16.51 * k, .1 * k, "Buchstabenhöhe");
+            Ok(u[0].Starts.Length == 3, "B behält seine zwei Löcher");
+        }
+        Ok(PdfImport.Inspect(f, 1).Scales.SequenceEqual(new double[] { 100 }), "Massstab trotzdem gefunden");
+
+        // „SOBA BORAVAK M 1:100“ in einer Zeile, darunter „KA“ senkrecht und jeder Buchstabe einzeln ausgegeben
+        string g = Tmp("gemischt.pdf");
+        File.WriteAllBytes(g, Swap(File.ReadAllBytes(f), "BT /F1 24 Tf 60 700 Td <0011000E000600050001" + "0006000E0010000500130005000B" + "0001000C000100030004000300020002> Tj ET BT /F1 24 Tf 0 1 -1 0 60 100 Tm <000B> Tj <0005> Tj ET"));
+        var m = Round(PdfImport.Convert(g, 1, 100), "gemischt.dxf");
+        Ok(Texts(m) == "M 1:100|SOBA", "nur das unlesbare Wort der Zeile wird Umriss: " + Texts(m));
+        Ok(Shapes(m).Count == 9, "ganzes Wort über einzelne Ausgaben hinweg: " + Shapes(m).Count);
+        if (Shapes(m).Count == 9) Ok(Shapes(m)[8].Box.Y0 > Shapes(m)[7].Box.Y1 - 200 && Shapes(m)[7].Box.W > 0 && Math.Abs(Shapes(m)[8].Box.X1 - Shapes(m)[7].Box.X1) < 200, "senkrechtes Wort läuft nach oben");
+    }
+
+    /// <summary>Ersetzt den Seiteninhalt (Objekt 4) und schreibt das Verzeichnis der Objekte neu.</summary>
+    static byte[] Swap(byte[] pdf, string content)
+    {
+        string t = Encoding.Latin1.GetString(pdf); int a = t.IndexOf("4 0 obj"), b = t.IndexOf("5 0 obj", a), x = t.LastIndexOf("\nxref") + 1;
+        t = t[..a] + $"4 0 obj\n<</Length {content.Length}>>\nstream\n{content}\nendstream\nendobj\n" + t[b..x];
+        var o = new StringBuilder(t).Append("xref\n0 10\n0000000000 65535 f \n");
+        for (int i = 1; i < 10; i++) o.Append($"{(i == 1 ? t.IndexOf("1 0 obj") : t.IndexOf($"\n{i} 0 obj") + 1):0000000000} 00000 n \n");
+        return Encoding.Latin1.GetBytes(o.Append($"trailer\n<</Size 10/Root 1 0 R>>\nstartxref\n{t.Length}\n%%EOF").ToString());
     }
 
     /// <summary>Auf einer Kurve gibt es zwischen den Teilstücken keine Schnittpunkte, an echten Kreuzungen schon.</summary>

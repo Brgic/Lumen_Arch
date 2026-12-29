@@ -53,14 +53,15 @@ public static class PdfImport
         var p = pdf.GetPage(page);
         var i = new PdfInfo { Page = page, Pages = pdf.NumberOfPages, WidthMm = p.Width * Mm, HeightMm = p.Height * Mm, Letters = p.Letters.Count, Images = p.NumberOfImages };
         i.Paths = p.Paths.Count(x => !x.IsClipping && (x.IsStroked || x.IsFilled));
-        i.Scales = FindScales(Lines(p));
+        i.Scales = FindScales(Lines(p, PdfGlyphs.Read(pdf, p)));
         return i;
     }
 
     public static CadDocument Convert(string path, int page, double scale, string password = null, Func<bool> cancel = null)
     {
         using var pdf = PdfDocument.Open(path, Options(password));
-        return Convert(pdf.GetPage(Math.Clamp(page, 1, pdf.NumberOfPages)), scale, cancel);
+        var p = pdf.GetPage(Math.Clamp(page, 1, pdf.NumberOfPages));
+        return Convert(p, PdfGlyphs.Read(pdf, p), scale, cancel);
     }
 
     // ------------------------------------------------------------------ Umwandlung
@@ -84,7 +85,7 @@ public static class PdfImport
         }
     }
 
-    static CadDocument Convert(Page page, double scale, Func<bool> cancel)
+    static CadDocument Convert(Page page, PdfGlyphs glyphs, double scale, Func<bool> cancel)
     {
         var o = new Out { K = Mm * scale, PageW = page.Width, PageH = page.Height };
         o.Doc.Header.InsUnits = UnitsType.Millimeters;
@@ -112,13 +113,15 @@ public static class PdfImport
             foreach (var sp in p) { var s = Outline(sp); if (s != null && s.Touches(page.Width, page.Height)) subs.Add(s); }
             if (subs.Count == 0) continue;
             bool white = p.IsFilled && Rgb(p.FillColor, out int fc) && ((fc >> 16) & 255) > 249 && ((fc >> 8) & 255) > 249 && (fc & 255) > 249;
-            if (p.IsFilled && !white) Fill(o, p, subs, layer);
+            if (p.IsFilled && !white) Fill(o, p.FillColor, subs, layer ?? "PDF Flächen");
             if (p.IsStroked) foreach (var s in subs) Stroke(o, p, s, layer);
         }
-        foreach (var l in Lines(page))
+        foreach (var l in Lines(page, glyphs))
         {
             namedText.TryGetValue(l.First, out string layer);
-            Text(o, l, layer);
+            if (l.Outlines == null) Text(o, l, layer);
+            else foreach (var g in l.Outlines)
+                Fill(o, l.Color, g.Select(Outline).Where(x => x != null && x.Touches(page.Width, page.Height)).ToList(), layer ?? "PDF Text");
         }
         return o.Doc;
     }
@@ -178,9 +181,9 @@ public static class PdfImport
         return t;
     }
 
-    static void Fill(Out o, PdfPath p, List<Shape> subs, string layer)
+    static void Fill(Out o, IColor color, List<Shape> subs, string layer)
     {
-        var h = new Hatch { IsSolid = true, Pattern = HatchPattern.Solid, Layer = o.Layer(layer ?? "PDF Flächen"), Color = Col(p.FillColor) };
+        var h = new Hatch { IsSolid = true, Pattern = HatchPattern.Solid, Layer = o.Layer(layer), Color = Col(color) };
         foreach (var s in subs)
         {
             var v = s.Vertices(o.K);
@@ -328,38 +331,75 @@ public static class PdfImport
     public sealed class TextLine
     {
         public string Text; public P2 Start, End; public double Size, Angle; public IColor Color; public Letter First;
+        /// <summary>Wort mit unbekannten Zeichen: Umrisse je Buchstabe, statt Text.</summary>
+        public List<IReadOnlyList<PdfSubpath>> Outlines;
     }
 
-    /// <summary>Fügt einzelne Buchstaben zu Textzeilen zusammen, auch gedrehte.</summary>
-    static List<TextLine> Lines(Page page)
+    readonly record struct Char(Letter L, string Text, P2 S, P2 E, IReadOnlyList<PdfSubpath> Path, bool Unknown);
+
+    /// <summary>
+    /// Fügt einzelne Buchstaben zu Textzeilen zusammen, auch gedrehte. Sagt das PDF bei einem Buchstaben nicht, welches Zeichen er ist,
+    /// kommt sein ganzes Wort als Umriss zurück; der Rest der Zeile bleibt Text.
+    /// </summary>
+    static List<TextLine> Lines(Page page, PdfGlyphs glyphs)
     {
-        var res = new List<TextLine>(); StringBuilder b = null; TextLine cur = null;
-        void End() { if (cur != null) { cur.Text = b.ToString().Trim(); if (cur.Text.Length > 0) res.Add(cur); } cur = null; }
+        var res = new List<TextLine>(); List<Char> cur = null; double size = 0, angle = 0; P2 end = default;
+        void End() { if (cur != null) Split(res, cur, size, angle); cur = null; }
         foreach (var l in page.Letters)
         {
-            if (string.IsNullOrEmpty(l.Value) || l.Value[0] == '\0' || l.RenderingMode == TextRenderingMode.Neither) continue;
+            if (l.RenderingMode == TextRenderingMode.Neither) continue;
             P2 s = V(l.StartBaseLine), e = V(l.EndBaseLine);
-            double size = l.PointSize > 0 ? l.PointSize : l.FontSize; if (size <= 0 || !s.Ok || !e.Ok) continue;
-            bool blank = string.IsNullOrWhiteSpace(l.Value);
-            double ang = s.Dist(e) > 1e-6 ? Math.Atan2(e.Y - s.Y, e.X - s.X) : cur?.Angle ?? 0;
+            double sz = l.PointSize > 0 ? l.PointSize : l.FontSize; if (sz <= 0 || !s.Ok || !e.Ok) continue;
+            var g = glyphs.Of(l);
+            bool unknown = g != null ? !g.Known : !PdfGlyphs.Readable(l.Value);
+            // Ein unbekanntes Zeichen ohne sichtbare Form ist ein Leerzeichen
+            bool blank = unknown ? g?.Path != null && g.Path.Count == 0 : string.IsNullOrWhiteSpace(l.Value);
+            if (blank) unknown = false;
+            double ang = s.Dist(e) > 1e-6 ? Math.Atan2(e.Y - s.Y, e.X - s.X) : cur != null ? angle : 0;
             if (cur != null)
             {
-                P2 dir = new(Math.Cos(cur.Angle), Math.Sin(cur.Angle)), gap = s - cur.End;
-                double along = P2.Dot(gap, dir), off = Math.Abs(P2.Cross(gap, dir)), turn = Math.Abs(Math.IEEERemainder(ang - cur.Angle, Geo.Tau));
-                bool same = Math.Abs(size - cur.Size) < size * .15 && off < size * .2 && turn < .05 && along > -size * .35 && along < size * 1.1;
+                P2 dir = new(Math.Cos(angle), Math.Sin(angle)), gap = s - end;
+                double along = P2.Dot(gap, dir), off = Math.Abs(P2.Cross(gap, dir)), turn = Math.Abs(Math.IEEERemainder(ang - angle, Geo.Tau));
+                bool same = Math.Abs(sz - size) < sz * .15 && off < sz * .2 && turn < .05 && along > -sz * .35 && along < sz * 1.1;
                 if (!same) End();
-                else if (along > size * .18 && !blank && b.Length > 0 && b[^1] != ' ') b.Append(' ');
+                else if (along > sz * .18 && !blank && cur[^1].Text != " ") cur.Add(new Char(l, " ", end, end, null, false));
             }
             if (cur == null)
             {
                 if (blank) continue;
-                cur = new TextLine { Start = s, End = e, Size = size, Angle = ang, Color = l.Color, First = l }; b = new StringBuilder();
+                cur = new List<Char>(); size = sz; angle = ang; end = e;
             }
-            b.Append(blank ? " " : l.Value);
-            if (!blank) cur.End = e; else if (cur.End.Dist(e) < size * 1.5) cur.End = e;
+            cur.Add(new Char(l, blank ? " " : unknown ? "□" : l.Value, s, e, g?.Path, unknown));
+            if (!blank || end.Dist(e) < sz * 1.5) end = e;
         }
         End();
         return res;
+    }
+
+    static void Split(List<TextLine> res, List<Char> line, double size, double angle)
+    {
+        void Out(int from, int to, bool drawn)
+        {
+            while (from < to && string.IsNullOrWhiteSpace(line[from].Text) && !line[from].Unknown) from++;
+            while (to > from && string.IsNullOrWhiteSpace(line[to - 1].Text) && !line[to - 1].Unknown) to--;
+            if (from >= to) return;
+            var part = line.GetRange(from, to - from);
+            res.Add(new TextLine
+            {
+                // □ steht für ein Zeichen, das weder benannt ist noch einen Umriss hat: sichtbar statt still verschluckt
+                Text = string.Concat(part.Select(c => c.Text)), Start = part[0].S, End = part[^1].E, Size = size, Angle = angle,
+                Color = part[0].L.Color, First = part[0].L, Outlines = drawn ? part.Select(c => c.Path).ToList() : null
+            });
+        }
+        int text = 0;
+        for (int i = 0; i < line.Count;)
+        {
+            int j = i; while (j < line.Count && line[j].Text != " ") j++;
+            var word = line.GetRange(i, j - i);
+            if (word.Any(c => c.Unknown) && word.All(c => c.Path != null)) { Out(text, i, false); Out(i, j, true); text = j; }
+            i = j + 1;
+        }
+        Out(text, line.Count, false);
     }
 
     // Nach dem Wort darf ein Doppelpunkt direkt vor der Eins stehen („Massstab:1:50“), ohne Wort wäre es eine Uhrzeit.
