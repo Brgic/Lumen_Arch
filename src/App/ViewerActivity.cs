@@ -326,7 +326,7 @@ public sealed class ViewerActivity : Activity
         var s = new Sheet(this, "PDF in DXF umwandeln", n);
         if (pre != null)
         {
-            var iv = new ImageView(this) { ClipToOutline = true }; iv.SetImageBitmap(pre); iv.SetScaleType(ImageView.ScaleType.FitCenter); iv.SetAdjustViewBounds(true); iv.SetMaxHeight(Ui.Dp(220));
+            var iv = new ImageView(this) { ClipToOutline = true }; iv.SetImageBitmap(pre); iv.SetScaleType(ImageView.ScaleType.FitCenter); iv.SetAdjustViewBounds(true); iv.SetMaxHeight(Ui.Dp(190));
             iv.Background = Ui.Round(Color.White, 12); s.Add(iv.At(-1, -2, 0, 0, 0, 0, 12));
         }
         if (i.Pages > 1)
@@ -349,7 +349,7 @@ public sealed class ViewerActivity : Activity
         var tip = Ui.Label(this, (i.Scales.Count > 0 ? $"Im Plan steht 1:{i.Scales[0]:0}. " : "Im Plan wurde kein Massstab gefunden. ") + "Stimmt er nicht genau, kannst du nachher an einem bekannten Mass kalibrieren.", 13, Ui.Faint);
         tip.SetPadding(Ui.Dp(12), Ui.Dp(8), Ui.Dp(12), Ui.Dp(8)); s.Add(tip);
         if (!i.Scan) s.Add(Toggle("PDF als Bild hinterlegen", "Zum Vergleichen oder wenn der Plan Bilder enthält", false, on => under = on));
-        s.Add(Ui.Button(this, "Umwandeln und öffnen", true, () => { go = true; s.Dismiss(); ConvertPdf(path, n, i, scale, under, password); }).At(-1, -2, 0, 0, 12));
+        s.Pin(Ui.Button(this, "Umwandeln und öffnen", true, () => { go = true; s.Dismiss(); ConvertPdf(path, n, i, scale, under, password); }).At(-1, -2));
         s.DismissEvent += (_, _) => { if (!go) { try { File.Delete(path); } catch (IOException) { } if (plan.Scene == null) Finish(); } };
         s.Show();
     }

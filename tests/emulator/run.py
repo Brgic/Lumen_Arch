@@ -156,9 +156,10 @@ def pinch(w, h):
     info = adb("shell", "getevent", "-pl").decode()
     dev = mx = my = None
     for part in info.split("add device")[1:]:
-        if "ABS_MT_POSITION_X" in part and dev is None:
+        if "ABS_MT_POSITION_X" in part and re.search(r'name:.*(touch_1"|touch")', part):
             dev = re.search(r"(/dev/input/event\d+)", part).group(1)
             mx, my = (int(re.search(n + r".*max (\d+)", part).group(1)) for n in ("ABS_MT_POSITION_X", "ABS_MT_POSITION_Y"))
+    print("Touch:", dev, mx, my)
     c = []
     def ev(t, k, v): c.append(f"sendevent {dev} {t} {k} {v}")
     def at(slot, x, y): ev(3, 47, slot); ev(3, 53, int(x * mx / w)); ev(3, 54, int(y * my / h))
@@ -171,7 +172,7 @@ def pinch(w, h):
         ev(0, 0, 0)
     for s_ in (0, 1): ev(3, 47, s_); ev(3, 57, -1)
     ev(1, 330, 0); ev(0, 0, 0)
-    adb("shell", "\n".join(c))
+    r = adb("shell", "\n".join(c), check=False); print("Pinch:", r[:200])
 
 
 def nodes_plan(k, cx, w):

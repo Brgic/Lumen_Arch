@@ -129,14 +129,15 @@ sealed class Sheet : Dialog
     public Sheet(Context c, string title, string sub = null) : base(c, Android.Resource.Style.ThemeMaterialDialog)
     {
         RequestWindowFeature((int)WindowFeatures.NoTitle);
-        Body = Ui.Box(c, true); Body.SetPadding(Ui.Dp(16), Ui.Dp(8), Ui.Dp(16), Ui.Dp(24));
+        Body = Ui.Box(c, true); Body.SetPadding(Ui.Dp(16), Ui.Dp(8), Ui.Dp(16), Ui.Dp(18));
         var grip = new View(c) { Background = Ui.Round(Ui.CardHighest, 2) };
         var gp = new LinearLayout.LayoutParams(Ui.Dp(36), Ui.Dp(4)) { Gravity = GravityFlags.CenterHorizontal }; gp.SetMargins(0, Ui.Dp(6), 0, Ui.Dp(14)); grip.LayoutParameters = gp;
         Body.AddView(grip);
         if (title != null) { var t = Ui.Label(c, title, 22, Ui.Text, Ui.Wide); t.SetPadding(Ui.Dp(12), 0, Ui.Dp(12), Ui.Dp(sub == null ? 10 : 2)); Body.AddView(t); }
         if (sub != null) { var t = Ui.Label(c, sub, 14, Ui.Faint); t.SetPadding(Ui.Dp(12), 0, Ui.Dp(12), Ui.Dp(12)); Body.AddView(t); }
         var scroll = new Capped(c) { VerticalScrollBarEnabled = false }; scroll.AddView(Body);
-        SetContentView(scroll);
+        var outer = Ui.Box(c, true, scroll.At(-1, -2, 1)); foot = Ui.Box(c, true); outer.AddView(foot);
+        SetContentView(outer);
         var w = Window;
         var bg = new GradientDrawable(); bg.SetColor(Ui.Card); float r = Ui.Dp(28); bg.SetCornerRadii(new[] { r, r, r, r, 0, 0, 0, 0 });
         w.SetBackgroundDrawable(bg); w.SetGravity(GravityFlags.Bottom);
@@ -144,9 +145,17 @@ sealed class Sheet : Dialog
         w.DecorView.SetPadding(0, 0, 0, 0); w.SetDimAmount(.45f); w.SetWindowAnimations(Android.Resource.Style.AnimationInputMethod);
         w.SetSoftInputMode(SoftInput.AdjustResize);
         w.SetNavigationBarColor(Ui.Card);
-        if (OperatingSystem.IsAndroidVersionAtLeast(30)) w.SetDecorFitsSystemWindows(false); // bis ganz unten reichen
-        scroll.SetOnApplyWindowInsetsListener(new Insets((_, _, _, b) => Body.SetPadding(Ui.Dp(16), Ui.Dp(8), Ui.Dp(16), Ui.Dp(20) + b), true));
+        if (OperatingSystem.IsAndroidVersionAtLeast(30)) // bis ganz unten reichen, auch hinter die Navigationsleiste
+        {
+            w.SetDecorFitsSystemWindows(false);
+            var a = w.Attributes; a.FitInsetsTypes = 0; w.Attributes = a;
+        }
+        outer.SetOnApplyWindowInsetsListener(new Insets((_, _, _, b) => outer.SetPadding(0, 0, 0, b), true));
     }
+
+    readonly LinearLayout foot;
+    /// <summary>Hauptknopf, der beim Scrollen immer sichtbar bleibt.</summary>
+    public Sheet Pin(View v) { foot.SetPadding(Ui.Dp(16), Ui.Dp(4), Ui.Dp(16), Ui.Dp(14)); Body.SetPadding(Ui.Dp(16), Ui.Dp(8), Ui.Dp(16), Ui.Dp(8)); foot.AddView(v); return this; }
 
     public Sheet Add(View v) { Body.AddView(v); return this; }
 
@@ -155,7 +164,7 @@ sealed class Sheet : Dialog
         public Capped(Context c) : base(c) { }
         protected override void OnMeasure(int w, int h)
         {
-            int max = (int)(Resources.DisplayMetrics.HeightPixels * .78);
+            int max = (int)(Resources.DisplayMetrics.HeightPixels * .7);
             int have = MeasureSpec.GetMode(h) == MeasureSpecMode.Unspecified ? max : Math.Min(max, MeasureSpec.GetSize(h));
             base.OnMeasure(w, MeasureSpec.MakeMeasureSpec(have, MeasureSpecMode.AtMost));
         }
